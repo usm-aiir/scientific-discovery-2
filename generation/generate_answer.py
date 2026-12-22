@@ -9,6 +9,7 @@ under bad_citations.
     python -m generation.generate_answer --input selected.json --output answer.jsonl
     python -m generation.generate_answer --input selected.jsonl --output answers.jsonl
 
+Many questions are shared between all GPUs with enough free memory (shared/devices.py).
 The model (Qwen3-VL-8B by default) downloads from Hugging Face on first use.
 """
 
@@ -16,9 +17,11 @@ import argparse
 import json
 import re
 import time
+from functools import partial
 from pathlib import Path
 
 from orchestrator.relevance import load_figure, render_item
+from shared.devices import map_on_devices, model_memory, pick_devices
 from shared.downloads import hf_model
 
 PROMPT = (
@@ -40,6 +43,8 @@ MODEL, REVISION = (
     "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b",
 )
 MAX_NEW_TOKENS = 800
+# GPU memory for the prompt, images and answer, next to the weights.
+WORKING_GB = 8
 CITATION = re.compile(r"\bE(\d+)\b")
 # Ids count as citations only inside brackets: "the E5 model" names a model, not an item.
 BRACKETED = re.compile(r"\[[^\[\]]*\]")
@@ -188,23 +193,33 @@ def main(argv=None):
     )
     parser.add_argument("--output", type=Path, required=True, help="New .jsonl file")
     parser.add_argument(
-        "--device", default="cuda:0", help="cuda:N, or auto to spread over all GPUs"
+        "--device",
+        nargs="+",
+        help="One or more GPUs to share the questions between (default: all with enough free "
+        "memory), or auto to spread one large model over all GPUs",
     )
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error("Output exists; choose a fresh path")
 
     questions = read_selected(args.input)
-    writer = AnswerWriter(hf_model(args.model, args.revision), args.device)
+    model = hf_model(args.model, args.revision)
+    if args.device == ["auto"]:
+        devices = args.device
+    else:
+        devices = pick_devices(args.device, model_memory(model, WORKING_GB))
+    answers = map_on_devices(
+        partial(AnswerWriter, model), AnswerWriter.answer, questions, devices
+    )
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as out:
-        for selected in questions:
+        for selected, answer in zip(questions, answers):
             result = {
                 "query_id": selected["query_id"],
                 "query": selected["query"],
-                "model": writer.model_path,
+                "model": str(model),
                 "evidence_ids": [item["citation_id"] for item in selected["evidence"]],
-                **writer.answer(selected),
+                **answer,
             }
             out.write(json.dumps(result, ensure_ascii=False) + "\n")
             out.flush()

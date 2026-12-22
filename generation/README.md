@@ -27,8 +27,9 @@ per line (`select_evidence --input packages.jsonl --output selected.jsonl`). To 
 `packages.jsonl` for the Val questions, run
 `python -m orchestrator.evaluation.build_judge_set --output <new folder>`; it saves the file there.
 
-The model loads on `cuda:0`; `--device cuda:1` picks another GPU, and `--device auto` spreads
-a large model over all GPUs.
+The questions are shared between all GPUs with enough free memory, with one copy of the model
+on each. `--device cuda:1` or `--device cuda:0 cuda:1` picks the GPUs; `--device auto` is
+different: it spreads one large model over all of them.
 
 ## How it works
 
