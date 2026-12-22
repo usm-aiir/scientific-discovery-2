@@ -73,7 +73,7 @@ def generate_runs(index, queries, output, *, model, device, batch_size, k):
             dense = read_run(output / 'bge.run')
             hits = {}
 
-            # Fusion combines bm25 and BGE results using their rank positions.
+            # Fusion combines BM25 and BGE results using their rank positions.
             # Keep the first k tables from the combined ranking.
             for query in queries:
                 qid = check_id(query['query_id'])

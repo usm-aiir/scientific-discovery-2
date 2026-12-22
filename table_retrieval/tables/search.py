@@ -11,8 +11,8 @@ from pathlib import Path
 from shared.downloads import file_sha256
 from table_retrieval.data import Candidate, load_json, resolve_device
 
-# tables/index.py (numpy, torch) is imported inside the functions, so importing this
-# module, for example for fuse(), does not load those libraries.
+# tables/index.py (numpy) is imported inside the functions, so importing this
+# module, for example for fuse(), does not load it.
 
 logger = logging.getLogger(__name__)
 

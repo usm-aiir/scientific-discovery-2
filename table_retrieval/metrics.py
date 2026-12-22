@@ -1,7 +1,7 @@
 """Scores for table rankings: precision, recall, nDCG and MRR.
 
 score_run scores a saved run file against a labels file; table_scores_per_question scores the
-tables saved by run_batch. A table is either relevant or not (grades are not used).
+tables saved by run_batch. A table is either relevant or not (a grade of at least min_grade).
 """
 
 from collections import defaultdict

@@ -112,7 +112,7 @@ def build_groups(queries, grades, fusion, all_ids, group_size, seed):
     """One group per relevant (question, table): the positive first, then negatives.
 
     Negatives are judged grade-0 tables first (close but not answering), then fusion
-    candidates not judged relevant, then random tables if a question has too few.
+    candidates with no label, then random tables if a question has too few.
     """
     rng = random.Random(seed)
     groups = []
