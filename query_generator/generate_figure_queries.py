@@ -692,7 +692,7 @@ def run_agent1(
     query = re.sub(
         r"(?i)\bfig(?:ure)?s?\.?\s*[a-z]?\d+[a-z]?\b(?:\s?\([a-z]\))?", "", query
     )
-    query = re.sub(r"\s+", " ", query).strip()
+    query = " ".join(query.split())
     return query or None
 
 
@@ -936,9 +936,8 @@ def main() -> None:
                 log.info("  -> SKIPPED (no accepted query).")
                 continue
 
-            clean_query = re.sub(r"\s+", " ", query).strip().replace("\t", " ")
             out_f.write(
-                f"{row['paper_id']}\t{row['figure_id']}\t{row['sub_id']}\t{clean_query}\n"
+                f"{row['paper_id']}\t{row['figure_id']}\t{row['sub_id']}\t{query}\n"
             )
             out_f.flush()
             already_done.add(row["paper_id"])

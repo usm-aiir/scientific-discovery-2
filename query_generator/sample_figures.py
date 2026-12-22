@@ -138,14 +138,8 @@ def load_data(data_dir: str, year: str, month: str) -> pd.DataFrame:
     merged = merged.dropna(subset=["url", "title", "abstract"])
 
     # Drop rows with no usable caption at all
-    def _has_caption(row) -> bool:
-        cap = row.get("caption", "")
-        sub = row.get("sub_caption", "")
-        cap_ok = not pd.isna(cap) and str(cap).strip() != ""
-        sub_ok = not pd.isna(sub) and str(sub).strip() != ""
-        return cap_ok or sub_ok
-
-    merged = merged[merged.apply(_has_caption, axis=1)]
+    captions_text = merged["caption"].fillna("") + merged["sub_caption"].fillna("")
+    merged = merged[captions_text.str.strip() != ""]
 
     dropped = before - len(merged)
     if dropped:
@@ -176,7 +170,7 @@ def _first_category(categories_str) -> str:
     return str(categories_str).split(";")[0].strip()
 
 
-def _figure_dict(row: pd.Series, sampling_category: str = "") -> dict:
+def _figure_dict(row: dict, sampling_category: str = "") -> dict:
     """Build a figure record dict from a DataFrame row."""
     paper_url = row["url"]
     html_id = row.get("html_id")
@@ -219,7 +213,7 @@ def sample_figures(merged: pd.DataFrame) -> list[dict]:
     """
     # Step 1: one figure per category
     category_dict: dict[str, list] = {}
-    for _, row in merged.iterrows():
+    for row in merged.to_dict("records"):
         if pd.isna(row["categories"]):
             continue
         for cat in [c.strip() for c in str(row["categories"]).split(";")]:
@@ -249,7 +243,9 @@ def sample_figures(merged: pd.DataFrame) -> list[dict]:
     if needed > 0:
         remaining = [
             _figure_dict(row, sampling_category=_first_category(row["categories"]))
-            for _, row in merged.drop_duplicates(["paper_id", "figure_id"]).iterrows()
+            for row in merged.drop_duplicates(["paper_id", "figure_id"]).to_dict(
+                "records"
+            )
             if (row["paper_id"], row["figure_id"]) not in by_id
         ]
         log.info(

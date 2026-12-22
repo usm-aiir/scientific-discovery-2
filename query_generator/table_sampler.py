@@ -246,10 +246,7 @@ def build_category_index(merged_df: pd.DataFrame) -> Dict[str, List[str]]:
     """
     index: Dict[str, List[str]] = {}
 
-    for _, row in merged_df.iterrows():
-        table_id = row["table_id"]
-        cats_raw = str(row.get("categories", "")).strip()
-
+    for table_id, cats_raw in zip(merged_df["table_id"], merged_df["categories"]):
         if not cats_raw:
             index.setdefault("_uncategorised", []).append(table_id)
             continue
