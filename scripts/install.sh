@@ -3,19 +3,19 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 case "${1:-}" in
-  '') echo 'Deprecated: use bash setup.sh.' >&2; exec bash setup.sh ;;
-  --tools) target_env=scidiscovery; echo 'Legacy tools setup; table retrieval now uses bash setup.sh.' >&2 ;;
+  '') echo 'Deprecated: use bash scripts/setup.sh.' >&2; exec bash scripts/setup.sh ;;
+  --tools) target_env=scidiscovery; echo 'Legacy tools setup; table retrieval now uses bash scripts/setup.sh.' >&2 ;;
   -h|--help)
-    echo 'Usage: bash bin/install [--tools]'
-    echo 'Deprecated. Use bash setup.sh for table retrieval. --tools retains legacy scidiscovery support.'
+    echo 'Usage: bash scripts/install.sh [--tools]'
+    echo 'Deprecated. Use bash scripts/setup.sh for table retrieval. --tools retains legacy scidiscovery support.'
     exit 0 ;;
-  *) echo 'Usage: bash bin/install [--tools]' >&2; exit 2 ;;
+  *) echo 'Usage: bash scripts/install.sh [--tools]' >&2; exit 2 ;;
 esac
 if [ "$#" -gt 1 ]; then
-  echo 'Usage: bash bin/install [--tools]' >&2
+  echo 'Usage: bash scripts/install.sh [--tools]' >&2
   exit 2
 fi
-command -v conda >/dev/null || { echo 'Install Conda first, then rerun bash bin/install --tools.'; exit 1; }
+command -v conda >/dev/null || { echo 'Install Conda first, then rerun bash scripts/install.sh --tools.'; exit 1; }
 if conda env list --json | python -c 'import json,sys; from pathlib import Path; sys.exit(not any(Path(p).name == sys.argv[1] for p in json.load(sys.stdin)["envs"]))' "$target_env"; then
   echo "$target_env already exists; leaving it unchanged."
 else

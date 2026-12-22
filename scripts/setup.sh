@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # One environment for the live system and the experiments.
 set -euo pipefail
-cd "$(dirname "$0")"
-command -v conda >/dev/null || { echo 'Install Conda first, then run bash setup.sh.' >&2; exit 1; }
+cd "$(dirname "$0")/.."
+command -v conda >/dev/null || { echo 'Install Conda first, then run bash scripts/setup.sh.' >&2; exit 1; }
 retrieval_envs="$(conda env list)"
 if awk '$1 == "table-retrieval" {found=1} END {exit !found}' <<< "$retrieval_envs"; then
     echo 'table-retrieval already exists; leaving it untouched. Activate it with conda activate table-retrieval.' >&2

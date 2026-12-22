@@ -1,6 +1,6 @@
 #!/bin/bash
 ################################################################
-# run_figure_sample     - Bash script
+# run_figure_sample.sh     - Bash script
 # Scientific Discovery
 # Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 #
@@ -42,7 +42,7 @@ EXTRA_ARGS="$@"
 
 PYTHON=$(conda run -n scidiscovery which python3 2>/dev/null)
 if [ -z "$PYTHON" ]; then
-    echo "Error: conda or the scidiscovery environment was not found. Install Conda if needed, then run 'bash bin/install --tools'."
+    echo "Error: conda or the scidiscovery environment was not found. Install Conda if needed, then run 'bash scripts/install.sh --tools'."
     exit 1
 fi
 

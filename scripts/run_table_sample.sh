@@ -1,6 +1,6 @@
 #!/bin/bash
 ################################################################
-# run_table_sample     - Bash script
+# run_table_sample.sh     - Bash script
 # Scientific Discovery
 # Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 #
@@ -42,12 +42,12 @@ if command -v conda &> /dev/null; then
 elif [ -f "$HOME/miniconda3/bin/conda" ]; then
     CONDA_CMD="$HOME/miniconda3/bin/conda"
 else
-    echo "Error: conda not found. Install Conda, then run 'bash bin/install --tools'."
+    echo "Error: conda not found. Install Conda, then run 'bash scripts/install.sh --tools'."
     exit 1
 fi
 
 if ! "$CONDA_CMD" env list | grep -qw "scidiscovery"; then
-    echo "Error: scidiscovery environment not found. Run 'bash bin/install --tools' first."
+    echo "Error: scidiscovery environment not found. Run 'bash scripts/install.sh --tools' first."
     exit 1
 fi
 

@@ -1,16 +1,16 @@
 #!/bin/bash
 ################################################################
-# run_table_scrape     - Bash script
+# run_figure_scrape.sh     - Bash script
 # Scientific Discovery
 # Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 #
 # Scrapes arXiv HTML pages for a given year and month, extracting
-# tables, captions, cell grids, footnotes, and in-text references.
+# paper metadata, figures, captions, and in-text references.
 ################################################################
 
 usage() {
     echo "Scrapes arXiv HTML pages for a given year and month,"
-    echo "extracting tables, captions, cell grids, footnotes, and in-text references."
+    echo "extracting paper metadata, figures, captions, and in-text references."
     echo ""
     echo "usage: $0 <year> <month> [--max-papers N] [--start-id N]"
     echo ""
@@ -43,10 +43,10 @@ EXTRA_ARGS="$@"
 
 PYTHON=$(conda run -n scidiscovery which python3 2>/dev/null)
 if [ -z "$PYTHON" ]; then
-    echo "Error: conda or the scidiscovery environment was not found. Install Conda if needed, then run 'bash bin/install --tools'."
+    echo "Error: conda or the scidiscovery environment was not found. Install Conda if needed, then run 'bash scripts/install.sh --tools'."
     exit 1
 fi
 
-echo "[ Running arXiv table scraper for $YEAR/$MONTH ]"
-"$PYTHON" scrapers/table_scraper.py "$YEAR" "$MONTH" $EXTRA_ARGS || exit $?
-echo "Table scrape complete."
+echo "[ Running arXiv figure scraper for $YEAR/$MONTH ]"
+"$PYTHON" scrapers/figure_scraper.py "$YEAR" "$MONTH" $EXTRA_ARGS || exit $?
+echo "Scrape complete."

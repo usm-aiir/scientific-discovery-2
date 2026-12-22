@@ -30,7 +30,8 @@ question ──► router ──► table search  ─┐
 | `generation/` | writes the answer | [generation/README.md](generation/README.md) |
 | `shared/` | code several parts use: downloading the saved models | |
 | `tests/` | runs one question through the whole system with the real models | [below](#tests) |
-| `scrapers/`, `query_generator/`, `bin/` | older tools that collected the papers and wrote the first questions | [below](#data-collection-tools) |
+| `scrapers/`, `query_generator/` | older tools that collected the papers and wrote the first questions | [below](#data-collection-tools) |
+| `scripts/` | setup, and scripts that run the older tools | [below](#setup) |
 
 Each part only talks to its neighbors: the searches know nothing about routing or answers,
 and the orchestrator never calls a search directly; it asks the router.
@@ -40,7 +41,7 @@ and the orchestrator never calls a search directly; it asks the router.
 You need Conda and an NVIDIA GPU. From the repository folder:
 
 ```bash
-bash setup.sh                  # once: creates the table-retrieval environment
+bash scripts/setup.sh          # once: creates the table-retrieval environment
 conda activate table-retrieval
 ```
 
@@ -128,14 +129,14 @@ CUDA_VISIBLE_DEVICES=1 python -m pytest -m gpu    # if someone else is using GPU
 ## Data collection tools
 
 These collected figures and tables from arXiv papers and wrote the first questions. They are
-not part of the live system and use their own environment (`bash bin/install --tools`).
+not part of the live system and use their own environment (`bash scripts/install.sh --tools`).
 
 ```bash
-bin/run_figure_scrape 24 10        # figures, captions and metadata for October 2024
-bin/run_table_scrape 24 10         # tables for October 2024
-bin/run_figure_sample 24 10        # a sample of 200 figures across arXiv categories
-bin/run_table_sample 24 10         # a sample of 200 tables
-bin/run_query_gen ...              # write a question for each figure with Gemma (see the script)
+scripts/run_figure_scrape.sh 24 10    # figures, captions and metadata for October 2024
+scripts/run_table_scrape.sh 24 10     # tables for October 2024
+scripts/run_figure_sample.sh 24 10    # a sample of 200 figures across arXiv categories
+scripts/run_table_sample.sh 24 10     # a sample of 200 tables
+scripts/run_query_gen.sh ...          # write a question for each figure with Gemma (see the script)
 ```
 
 Add `--max-papers 5` to try a scrape on a few papers.
