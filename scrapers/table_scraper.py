@@ -113,11 +113,13 @@ from bs4 import BeautifulSoup, Tag
 # Lets the shared import work both from the repo root and when run directly.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from scrapers.common import (
+    caption_and_footnotes,
     dedupe_footnotes,
     extract_table_grid,
     extract_text_and_footnotes,
     fetch_soup,
     parse_title_abstract,
+    scrape_papers,
     split_subcaptions,
     write_tables_jsonl,
 )
@@ -137,33 +139,6 @@ logging.basicConfig(
     datefmt="%H:%M:%S",
 )
 log = logging.getLogger(__name__)
-
-
-# ---------------------------------------------------------------------------
-# Caption helpers
-# ---------------------------------------------------------------------------
-
-
-def _outer_table_caption(table_fig: Tag) -> Tuple[str, List[dict]]:
-    """
-    Extract the top-level caption from a table figure element.
-
-    Only looks at direct ``<figcaption class="ltx_caption">`` children to
-    avoid picking up sub-panel captions.
-
-    Returns
-    -------
-    tuple
-        ``(caption_text, footnotes)``.
-    """
-    for tag in table_fig.children:
-        if (
-            isinstance(tag, Tag)
-            and tag.name == "figcaption"
-            and "ltx_caption" in tag.get("class", [])
-        ):
-            return extract_text_and_footnotes(tag)
-    return "", []
 
 
 # ---------------------------------------------------------------------------
@@ -418,7 +393,7 @@ def _append_panel_records(
     panel_captions = []
     panel_footnotes_list = []
     for panel in panels:
-        sub_cap, sub_fns = _outer_table_caption(panel)
+        sub_cap, sub_fns = caption_and_footnotes(panel)
         panel_captions.append(sub_cap)
         panel_footnotes_list.append(sub_fns)
 
@@ -871,31 +846,16 @@ def scrape_month(
     metadata_path = output_dir / f"table_metadata_{year}_{month}.tsv"
     already_scraped = _load_scraped_paper_ids(jsonl_path, metadata_path)
 
-    processed = 0
-
-    for numeric_id in range(start_id, 100_000):
-        paper_id = f"{numeric_id:05d}"
-        full_id = f"{year}{month}.{paper_id}"
-
-        if full_id in already_scraped:
-            log.debug("Skipping %s – already scraped.", full_id)
-            continue
-
-        found = process_paper(paper_id, year, month, output_dir)
-
-        if not found:
-            log.info("No paper at id %s – continuing to next.", paper_id)
-            time.sleep(REQUEST_DELAY_SECONDS)
-            continue
-
-        processed += 1
-        if max_papers is not None and processed >= max_papers:
-            log.info("Reached max_papers limit (%d). Stopping.", max_papers)
-            break
-
-        time.sleep(REQUEST_DELAY_SECONDS)
-
-    log.info("Done. Processed %d paper(s) for %s/%s.", processed, year, month)
+    scrape_papers(
+        process_paper,
+        year,
+        month,
+        output_dir,
+        max_papers,
+        start_id,
+        REQUEST_DELAY_SECONDS,
+        already_scraped,
+    )
 
 
 # ---------------------------------------------------------------------------

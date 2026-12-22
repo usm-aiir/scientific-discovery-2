@@ -5,9 +5,10 @@ import json
 import logging
 import re
 import time
+import xml.etree.ElementTree as ET
 from itertools import product
 from pathlib import Path
-from typing import List, Optional, Tuple
+from typing import Callable, Collection, List, Optional, Tuple
 
 import requests
 from bs4 import BeautifulSoup, NavigableString, Tag
@@ -320,13 +321,13 @@ def _clean_title(title: str) -> str:
     return title
 
 
-def parse_title_abstract(soup: BeautifulSoup) -> tuple[str, str]:
+def parse_title_abstract(soup: BeautifulSoup, clean: bool = True) -> tuple[str, str]:
     """
     Extract the paper title and abstract from a parsed arXiv HTML page.
 
     The raw title from ar5iv sometimes contains journal names, conference
     classification tags, or footnotes appended directly to the title text.
-    ``_clean_title`` strips these before returning.
+    ``_clean_title`` strips these before returning, unless `clean` is False.
 
     Returns
     -------
@@ -337,8 +338,9 @@ def parse_title_abstract(soup: BeautifulSoup) -> tuple[str, str]:
     title_tag = soup.find("h1", class_="ltx_title_document")
     title = ""
     if title_tag:
-        raw = " ".join(extract_text_with_math(title_tag).split())
-        title = _clean_title(raw)
+        title = " ".join(extract_text_with_math(title_tag).split())
+        if clean:
+            title = _clean_title(title)
 
     abstract_div = soup.find("div", class_="ltx_abstract")
     abstract = ""
@@ -381,3 +383,102 @@ def write_tables_jsonl(records: List[dict], path: Path) -> None:
     with open(path, "a", encoding="utf-8") as fh:
         for rec in records:
             fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
+
+
+def caption_and_footnotes(tag: Tag) -> Tuple[str, List[dict]]:
+    """
+    Extract the top-level caption of a figure or table, or of one of their panels.
+
+    Only looks at direct ``<figcaption class="ltx_caption">`` children to
+    avoid picking up sub-panel captions.
+
+    Returns
+    -------
+    tuple
+        ``(caption_text, footnotes)``.
+    """
+    for child in tag.children:
+        if (
+            isinstance(child, Tag)
+            and child.name == "figcaption"
+            and "ltx_caption" in child.get("class", [])
+        ):
+            return extract_text_and_footnotes(child)
+    return "", []
+
+
+def parse_categories(paper_id: str) -> List[str]:
+    """
+    Extract arXiv subject categories via the official arXiv API.
+
+    Categories are missing from the raw ar5iv HTML body. Only those with a "."
+    are kept; figure_scraper.py and table_scraper.py have their own version,
+    which also keeps the ones without.
+    """
+    categories: List[str] = []
+    try:
+        log.info("Fetching categories via arXiv API for ID: %s", paper_id)
+        api_url = f"https://export.arxiv.org/api/query?id_list={paper_id}"
+        api_resp = requests.get(api_url, timeout=10)
+
+        if api_resp.status_code == 200:
+            root = ET.fromstring(api_resp.content)
+            categories = list(
+                dict.fromkeys(
+                    tag.get("term")
+                    for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
+                    if "." in tag.get("term", "")
+                )
+            )
+    except Exception as exc:
+        log.warning("arXiv API category lookup failed: %s", exc)
+
+    return categories
+
+
+# ---------------------------------------------------------------------------
+# Month loop
+# ---------------------------------------------------------------------------
+
+
+def scrape_papers(
+    process_paper: Callable[[str, str, str, Path], bool],
+    year: str,
+    month: str,
+    output_dir: Path,
+    max_papers: Optional[int],
+    start_id: int,
+    delay: float,
+    already_scraped: Collection[str] = (),
+) -> None:
+    """
+    Call `process_paper` for every paper ID of a month, starting at `start_id`.
+
+    IDs in `already_scraped` are skipped. IDs with no paper are skipped too, not
+    treated as the end of the month: it stops only at `max_papers` or after ID 99999.
+    """
+    processed = 0
+
+    for numeric_id in range(start_id, 100_000):
+        paper_id = f"{numeric_id:05d}"
+        full_id = f"{year}{month}.{paper_id}"
+
+        if full_id in already_scraped:
+            log.debug("Skipping %s – already scraped.", full_id)
+            continue
+
+        found = process_paper(paper_id, year, month, output_dir)
+
+        if not found:
+            log.info("No paper at id %s – continuing to next.", paper_id)
+            time.sleep(delay)
+            continue
+
+        processed += 1
+        if max_papers is not None and processed >= max_papers:
+            log.info("Reached max_papers limit (%d). Stopping.", max_papers)
+            break
+
+        time.sleep(delay)
+
+    log.info("Done. Processed %d paper(s) for %s/%s.", processed, year, month)

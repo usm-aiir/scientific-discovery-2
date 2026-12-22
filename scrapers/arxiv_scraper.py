@@ -68,7 +68,6 @@ import logging
 import re
 import sys
 import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Optional, List, Tuple
 from urllib.parse import urljoin
@@ -78,7 +77,12 @@ from bs4 import BeautifulSoup, Tag
 
 # Lets the shared import work both from the repo root and when run directly.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
-from scrapers.common import extract_text_with_math, split_subcaptions
+from scrapers.common import (
+    extract_text_with_math,
+    parse_categories,
+    parse_title_abstract,
+    split_subcaptions,
+)
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -206,31 +210,6 @@ def _outer_caption(tag: Tag) -> str:
             raw = extract_text_with_math(child)
             return " ".join(raw.split())
     return ""
-
-
-# ---------------------------------------------------------------------------
-# Title / abstract
-# ---------------------------------------------------------------------------
-
-
-def parse_title_abstract(soup: BeautifulSoup) -> Tuple[str, str]:
-    """Extract the paper title and abstract text.
-
-    Either value is an empty string when the expected element cannot be found.
-    """
-    title_tag = soup.find("h1", class_="ltx_title_document")
-    title = ""
-    if title_tag:
-        title = " ".join(extract_text_with_math(title_tag).split())
-
-    abstract_div = soup.find("div", class_="ltx_abstract")
-    abstract = ""
-    if abstract_div:
-        abstract_p = abstract_div.find("p", class_="ltx_p")
-        if abstract_p:
-            abstract = " ".join(extract_text_with_math(abstract_p).split())
-
-    return title, abstract
 
 
 # ---------------------------------------------------------------------------
@@ -564,37 +543,6 @@ def parse_table_references(
 
 
 # ---------------------------------------------------------------------------
-# Categories (via the arXiv API, since ar5iv HTML doesn't carry them)
-# ---------------------------------------------------------------------------
-
-
-def parse_categories(paper_id: str) -> List[str]:
-    """Extract arXiv subject categories via the official arXiv API.
-
-    Categories aren't present in the ar5iv HTML body.
-    """
-    categories: List[str] = []
-    try:
-        log.info("Fetching categories via arXiv API for ID: %s", paper_id)
-        api_url = f"https://export.arxiv.org/api/query?id_list={paper_id}"
-        api_resp = requests.get(api_url, timeout=10)
-
-        if api_resp.status_code == 200:
-            root = ET.fromstring(api_resp.content)
-            categories = list(
-                dict.fromkeys(
-                    tag.get("term")
-                    for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
-                    if "." in tag.get("term", "")
-                )
-            )
-    except Exception as e:
-        log.warning("arXiv API category lookup failed: %s", e)
-
-    return categories
-
-
-# ---------------------------------------------------------------------------
 # Paragraphs (with incomplete-fragment merging)
 # ---------------------------------------------------------------------------
 
@@ -845,7 +793,7 @@ def process_paper(
     dirs = _ensure_output_subdirs(base_dir)
 
     # ------------------------------------------------------------------ parse
-    title, abstract = parse_title_abstract(soup)
+    title, abstract = parse_title_abstract(soup, clean=False)
     # Extract the paragraphs once for all three uses: this is the slow part.
     body_paragraphs = _body_paragraph_texts(soup)
     figures = parse_figures(soup, paper_url)

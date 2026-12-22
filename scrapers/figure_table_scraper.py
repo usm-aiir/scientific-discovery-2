@@ -66,23 +66,23 @@ table_id, which links a JSONL row to its caption/reference rows.
 import logging
 import re
 import sys
-import time
-import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 from urllib.parse import urljoin
 
-import requests
 from bs4 import BeautifulSoup, Tag
 
 # Lets the shared import work both from the repo root and when run directly.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 from scrapers.common import (
+    caption_and_footnotes,
     dedupe_footnotes,
     download_image,
     extract_table_grid,
     extract_text_and_footnotes,
     fetch_soup,
+    parse_categories,
+    scrape_papers,
     split_subcaptions,
     tsv_writer,
     write_tables_jsonl,
@@ -141,47 +141,9 @@ def parse_title_abstract(soup: BeautifulSoup) -> Tuple[str, str]:
     return title, abstract
 
 
-def parse_categories(paper_id: str) -> List[str]:
-    """
-    Extract arXiv subject categories via the official arXiv API.
-
-    Categories are missing from the raw ar5iv HTML body.
-    """
-    categories: List[str] = []
-    try:
-        log.info("Fetching categories via arXiv API for ID: %s", paper_id)
-        api_url = f"https://export.arxiv.org/api/query?id_list={paper_id}"
-        api_resp = requests.get(api_url, timeout=10)
-
-        if api_resp.status_code == 200:
-            root = ET.fromstring(api_resp.content)
-            categories = list(
-                dict.fromkeys(
-                    tag.get("term")
-                    for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
-                    if "." in tag.get("term", "")
-                )
-            )
-    except Exception as exc:
-        log.warning("arXiv API category lookup failed: %s", exc)
-
-    return categories
-
-
 # ---------------------------------------------------------------------------
 # Figure parsing
 # ---------------------------------------------------------------------------
-
-
-def _outer_caption(fig_tag: Tag) -> Tuple[str, List[dict]]:
-    for tag in fig_tag.children:
-        if (
-            isinstance(tag, Tag)
-            and tag.name == "figcaption"
-            and "ltx_caption" in tag.get("class", [])
-        ):
-            return extract_text_and_footnotes(tag)
-    return "", []
 
 
 def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
@@ -206,7 +168,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
 
     for fig in top_level_figures:
         sequential_idx += 1
-        outer_caption, _ = _outer_caption(fig)
+        outer_caption, _ = caption_and_footnotes(fig)
 
         num_match = re.search(r"\bFigure\s+(\d+)", outer_caption, re.IGNORECASE)
         fig_id = int(num_match.group(1)) if num_match else sequential_idx
@@ -214,7 +176,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
         panels = fig.find_all("figure", class_="ltx_figure_panel")
 
         if panels:
-            panel_captions = [_outer_caption(panel)[0] for panel in panels]
+            panel_captions = [caption_and_footnotes(panel)[0] for panel in panels]
 
             if all(c == "" for c in panel_captions):
                 sub_parts = split_subcaptions(outer_caption)
@@ -303,7 +265,7 @@ def parse_figure_references(
         if "ltx_figure_panel" not in fig.get("class", [])
     ]
     for seq_idx, fig in enumerate(top_level_figures, start=1):
-        caption, _ = _outer_caption(fig)
+        caption, _ = caption_and_footnotes(fig)
         match = re.search(r"\bFigure\s+(\d+)", caption, re.IGNORECASE)
         fig_num = match.group(1) if match else str(seq_idx)
         figure_numbers.append(fig_num)
@@ -447,7 +409,7 @@ def _append_panel_records(
     panel_captions = []
     panel_footnotes_list = []
     for panel in panels:
-        sub_cap, sub_fns = _outer_caption(panel)
+        sub_cap, sub_fns = caption_and_footnotes(panel)
         panel_captions.append(sub_cap)
         panel_footnotes_list.append(sub_fns)
 
@@ -771,25 +733,15 @@ def scrape_month(
         year + month,
         start_id,
     )
-    processed = 0
-
-    for numeric_id in range(start_id, 100_000):
-        paper_id = f"{numeric_id:05d}"
-        found = process_paper(paper_id, year, month, output_dir)
-
-        if not found:
-            log.info("No paper at id %s – continuing to next.", paper_id)
-            time.sleep(REQUEST_DELAY_SECONDS)
-            continue
-
-        processed += 1
-        if max_papers is not None and processed >= max_papers:
-            log.info("Reached max_papers limit (%d). Stopping.", max_papers)
-            break
-
-        time.sleep(REQUEST_DELAY_SECONDS)
-
-    log.info("Done. Processed %d paper(s) for %s/%s.", processed, year, month)
+    scrape_papers(
+        process_paper,
+        year,
+        month,
+        output_dir,
+        max_papers,
+        start_id,
+        REQUEST_DELAY_SECONDS,
+    )
 
 
 def scrape_range(

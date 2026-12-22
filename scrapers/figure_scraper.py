@@ -53,6 +53,7 @@ from scrapers.common import (
     extract_text_with_math,
     fetch_soup,
     parse_title_abstract,
+    scrape_papers,
     split_subcaptions,
     tsv_writer,
 )
@@ -536,31 +537,16 @@ def scrape_month(
     captions_path = output_dir / "captions" / f"{year}_{month}.tsv"
     already_scraped = _load_scraped_ids(captions_path)
 
-    processed = 0
-
-    for numeric_id in range(start_id, 100_000):
-        paper_id = f"{numeric_id:05d}"
-        full_id = f"{year}{month}.{paper_id}"
-
-        if full_id in already_scraped:
-            log.debug("Skipping %s – already scraped.", full_id)
-            continue
-
-        found = process_paper(paper_id, year, month, output_dir)
-
-        if not found:
-            log.info("No paper at id %s – continuing to next.", paper_id)
-            time.sleep(REQUEST_DELAY_SECONDS)
-            continue
-
-        processed += 1
-        if max_papers is not None and processed >= max_papers:
-            log.info("Reached max_papers limit (%d). Stopping.", max_papers)
-            break
-
-        time.sleep(REQUEST_DELAY_SECONDS)
-
-    log.info("Done. Processed %d paper(s) for %s/%s.", processed, year, month)
+    scrape_papers(
+        process_paper,
+        year,
+        month,
+        output_dir,
+        max_papers,
+        start_id,
+        REQUEST_DELAY_SECONDS,
+        already_scraped,
+    )
 
 
 # ---------------------------------------------------------------------------
