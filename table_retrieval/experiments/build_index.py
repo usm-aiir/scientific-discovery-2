@@ -7,14 +7,16 @@ model/index. Build into a new or empty folder.
     python -m table_retrieval.experiments.build_index --output <new folder>
 """
 import argparse
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 from tqdm.auto import tqdm
 
+from shared.devices import GB, map_on_devices, pick_devices
 from shared.downloads import file_sha256
 from table_retrieval.data import (DEFAULT_DATA_DIR, RESULTS_DIR, check_id, load_corpus, load_json,
-                                  resolve_device, write_json)
+                                  write_json)
 from table_retrieval.tables.index import BM25, table_text
 
 DEFAULT_INDEX = RESULTS_DIR / 'stage1/index'
@@ -137,10 +139,24 @@ def index_lexical(index):
     model = BM25(texts, k1=manifest['bm25_k1'], b=manifest['bm25_b'])
     save_lexical(path, model, manifest)
 
-def index_bge(index, device, batch_size):
-    """Convert table inputs into BGE vectors and save them for searching."""
+def _load_encoder(index, device):
     from transformers import AutoTokenizer
-    from table_retrieval.tables.index import encode, load_model
+    from table_retrieval.tables.index import load_model
+
+    model = load_model(load_json(index / 'prepared.json'), device)
+    return model, AutoTokenizer.from_pretrained(index / 'tokenizer'), device
+
+
+def _encode_batches(batch_size, encoder, sequences):
+    from table_retrieval.tables.index import encode
+
+    model, tokenizer, device = encoder
+    return np.concatenate([encode(model, tokenizer, sequences[start:start + batch_size], device)
+                           for start in range(0, len(sequences), batch_size)])
+
+
+def index_bge(index, devices, batch_size):
+    """Convert table inputs into BGE vectors and save them for searching."""
 
     manifest = load_json(index / 'prepared.json')
 
@@ -151,41 +167,47 @@ def index_bge(index, device, batch_size):
         raise ValueError('Prepared table inputs changed')
 
     sequences = load_json(index / 'table_inputs.json')
-    tokenizer = AutoTokenizer.from_pretrained(index / 'tokenizer')
-    model = load_model(manifest, device)
 
-    # Create a file with space for one vector per table.
-    # Each vector represents the table text as numbers for similarity search.
-    embeddings = np.lib.format.open_memmap(
-        index / 'embeddings.npy', mode='w+', dtype=np.float32,
-        shape=(len(sequences), model.config.hidden_size))
+    # The GPUs take turns at blocks of whole batches, so the batches do not depend on their number.
+    size = 64 * batch_size
+    blocks = [sequences[start:start + size] for start in range(0, len(sequences), size)]
+    vectors = map_on_devices(partial(_load_encoder, index), partial(_encode_batches, batch_size),
+                             blocks, devices)
 
-    # Process a few tables at a time to limit memory use.
-    for start in tqdm(range(0, len(sequences), batch_size), desc='Encoding tables'):
-        batch = sequences[start:start + batch_size]
-        embeddings[start:start + len(batch)] = encode(model, tokenizer, batch, device)
+    embeddings = None
+    with tqdm(total=len(sequences), desc='Encoding tables') as progress:
+        for block in vectors:
+            if embeddings is None:
+                # Create a file with space for one vector per table.
+                # Each vector represents the table text as numbers for similarity search.
+                embeddings = np.lib.format.open_memmap(
+                    index / 'embeddings.npy', mode='w+', dtype=np.float32,
+                    shape=(len(sequences), block.shape[1]))
+            embeddings[progress.n:progress.n + len(block)] = block
+            progress.update(len(block))
 
     # Finish writing the vectors before recording the completed index details.
     embeddings.flush()
     write_json(index / 'index.json', {
         'prepared_sha256': file_sha256(index / 'prepared.json'),
-        'dimension': model.config.hidden_size,
+        'dimension': embeddings.shape[1],
         'table_count': len(sequences),
-        'precision': 'fp16' if device.startswith('cuda') else 'fp32',
+        'precision': 'fp16' if devices[0].startswith('cuda') else 'fp32',
     })
 
 
 def build(corpus=None, output=DEFAULT_INDEX, *, model='BAAI/bge-m3',
           revision='5617a9f61b028005a4858fdac845db406aefb181',
-          max_length=2048, batch_size=2, device='auto', data_dir=DEFAULT_DATA_DIR):
+          max_length=2048, batch_size=2, device=None, data_dir=DEFAULT_DATA_DIR):
     """Build the BM25 and BGE indexes used by validation, test, and live search."""
 
-    # Check the input settings and choose the CPU or GPU.
+    # Check the input settings and choose the CPU or GPUs.
     if not 4 <= max_length <= 8192 or batch_size < 1:
         raise ValueError('Require max_length 4..8192 and a positive batch_size.')
     corpus = Path(corpus) if corpus is not None else Path(data_dir) / 'Corpus.json'
     corpus, output = corpus.resolve(), Path(output).resolve()
-    device = resolve_device(device)
+    # BGE-M3 needs about 4 GB: its weights and one batch.
+    devices = pick_devices(device, 4 * GB)
     if not corpus.is_file():
         raise FileNotFoundError(f'External table corpus not found: {corpus}')
 
@@ -193,7 +215,7 @@ def build(corpus=None, output=DEFAULT_INDEX, *, model='BAAI/bge-m3',
     manifest = prepare_tables(corpus, output, model, revision, max_length)
     write_json(output / 'prepared.json', manifest)
     index_lexical(output)
-    index_bge(output, device, batch_size)
+    index_bge(output, devices, batch_size)
     return output
 
 
@@ -203,12 +225,14 @@ def main(argv=None):
     parser.add_argument('--data-dir', type=Path, default=DEFAULT_DATA_DIR, help='Dataset directory (default: Behrooz v2)')
     parser.add_argument('--corpus', type=Path, help='Override the dataset directory\'s Corpus.json')
     parser.add_argument('--output', type=Path, default=DEFAULT_INDEX)
-    parser.add_argument('--device', default='auto')
+    parser.add_argument('--device', nargs='+', default=['auto'],
+                        help='One or more GPUs, or cpu; auto uses all GPUs with enough free memory')
     parser.add_argument('--batch-size', type=int, default=2)
     args = parser.parse_args(argv)
 
     try:
-        print(build(args.corpus, args.output, device=args.device, batch_size=args.batch_size,
+        device = None if args.device == ['auto'] else args.device
+        print(build(args.corpus, args.output, device=device, batch_size=args.batch_size,
                     data_dir=args.data_dir))
     except (OSError, ValueError, RuntimeError) as error:
         parser.exit(1, f'Index build failed: {error}\n')
