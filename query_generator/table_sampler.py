@@ -26,8 +26,6 @@ Examples
   python table_sampler.py 24 03 arxiv_data 2403_sampled_tables.tsv
 """
 
-from __future__ import annotations
-
 import argparse
 import logging
 import math
@@ -155,10 +153,6 @@ def load_metadata(output_dir: Path, year: str, month: str) -> pd.DataFrame:
         metadata_df.columns.str.strip().str.lower().str.replace(" ", "_", regex=False)
     )
 
-    # Rename url -> paper_url to match OUTPUT_COLUMNS.
-    if "url" in metadata_df.columns and "paper_url" not in metadata_df.columns:
-        metadata_df = metadata_df.rename(columns={"url": "paper_url"})
-
     # Drop duplicate paper_id rows (can happen if scraper was restarted).
     before = len(metadata_df)
     metadata_df = metadata_df.drop_duplicates(subset=["paper_id"], keep="first")
@@ -168,7 +162,7 @@ def load_metadata(output_dir: Path, year: str, month: str) -> pd.DataFrame:
             before - len(metadata_df),
         )
 
-    for col in ["title", "abstract", "categories", "paper_url"]:
+    for col in ["title", "abstract", "categories"]:
         if col in metadata_df.columns:
             metadata_df[col] = metadata_df[col].fillna("").str.strip()
         else:
@@ -200,14 +194,10 @@ def merge_dataframes(
         "title",
         "abstract",
         "categories",
-        "paper_url",
         "caption",
         "reference_text",
     ]:
-        if col in merged.columns:
-            merged[col] = merged[col].fillna("").astype(str).str.strip()
-        else:
-            merged[col] = ""
+        merged[col] = merged[col].fillna("").astype(str).str.strip()
 
     # Drop rows missing required fields — these can't produce a usable sample row.
     # Required: title, abstract, and caption. Categories is NOT required — tables
@@ -457,11 +447,6 @@ def build_output(
     for col in OUTPUT_COLUMNS:
         if col not in subset.columns:
             # The query columns are always blank here; people fill them in later.
-            if not col.lower().startswith("query"):
-                log.warning(
-                    "Column '%s' missing from merged data; filling with empty string.",
-                    col,
-                )
             subset[col] = ""
 
     return subset[OUTPUT_COLUMNS].reset_index(drop=True)

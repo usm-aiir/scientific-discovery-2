@@ -62,8 +62,6 @@ Examples
         --target 200 --model_name google/gemma-4-31B-it
 """
 
-from __future__ import annotations  # enables str | None etc. on Python 3.9
-
 import argparse
 import json
 import logging
@@ -191,10 +189,6 @@ def load_data(captions_tsv: str, metadata_tsv: str, ref_tsv: str) -> pd.DataFram
     for col in ["paper_id", "figure_id", "reference_text"]:
         if col not in df_ref.columns:
             df_ref[col] = ""
-
-    df_cap = df_cap.fillna("")
-    df_meta = df_meta.fillna("")
-    df_ref = df_ref.fillna("")
 
     # Collapse multiple reference rows per (paper_id, figure_id) into one string.
     df_ref_grouped = (
@@ -459,8 +453,6 @@ class GemmaChat:
         # hook's own argument), not the loop variable, so one definition is correct
         # for all LayerNorm modules.
         def _ln_pre_hook(mod, args):
-            if mod.weight is None:
-                return args
             return tuple(
                 a.to(mod.weight.dtype) if isinstance(a, torch.Tensor) else a
                 for a in args
