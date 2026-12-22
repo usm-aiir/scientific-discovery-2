@@ -158,11 +158,6 @@ def download_image(url: str, dest_path: Path) -> bool:
         return False
 
 
-def _resolve_image_url(raw_src: str, paper_url: str) -> str:
-    """Absolute-ize *raw_src* against *paper_url* (handles ar5iv's absolute paths too)."""
-    return urljoin(paper_url, raw_src)
-
-
 # ---------------------------------------------------------------------------
 # Text + math + footnote extraction (shared by figures and tables)
 # ---------------------------------------------------------------------------
@@ -382,7 +377,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
             for idx, panel in enumerate(panels):
                 img_tag = panel.find("img")
                 img_src = (
-                    _resolve_image_url(img_tag["src"], paper_url)
+                    urljoin(paper_url, img_tag["src"])
                     if img_tag and img_tag.get("src")
                     else None
                 )
@@ -410,7 +405,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
         else:
             img_tag = fig.find("img")
             img_src = (
-                _resolve_image_url(img_tag["src"], paper_url)
+                urljoin(paper_url, img_tag["src"])
                 if img_tag and img_tag.get("src")
                 else None
             )
@@ -536,14 +531,8 @@ def extract_table_grid(table_tag: Tag) -> Tuple[List[dict], int, int, List[dict]
 
 
 def _dedupe_footnotes(footnotes: List[dict]) -> List[dict]:
-    seen = set()
-    out = []
-    for fn in footnotes:
-        key = (fn["marker"], fn["text"])
-        if key not in seen:
-            seen.add(key)
-            out.append(fn)
-    return out
+    """Remove duplicate footnotes (same marker + text), keeping their order."""
+    return list({(fn["marker"], fn["text"]): fn for fn in footnotes}.values())
 
 
 def _split_into_logical_groups(table_fig: Tag) -> List[Tuple[Tag, List[Tag]]]:

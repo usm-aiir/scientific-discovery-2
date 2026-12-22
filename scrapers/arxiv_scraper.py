@@ -200,13 +200,6 @@ def extract_text_with_math(element) -> str:
     return "".join(extract_text_with_math(child) for child in element.children)
 
 
-def _resolve_image_url(raw_src: str, paper_url: str) -> str:
-    """Return an absolute URL for *raw_src*, resolving relative paths against
-    *paper_url*. Works correctly for ar5iv's absolute paths (starting with
-    '/html/...')."""
-    return urljoin(paper_url, raw_src)
-
-
 def _outer_caption(tag: Tag) -> str:
     """Grab the direct <figcaption class="ltx_caption"> of a <figure>-like tag
     (used for both figures and tables -- ar5iv marks both the same way)."""
@@ -340,7 +333,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                         "sub_id": panel_sub_ids[idx]
                         if idx < len(panel_sub_ids)
                         else None,
-                        "source": _resolve_image_url(img_tag["src"], paper_url),
+                        "source": urljoin(paper_url, img_tag["src"]),
                         "caption": outer_caption,
                         "sub_caption": panel_captions[idx]
                         if idx < len(panel_captions)
@@ -353,7 +346,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                 {
                     "figure_id": fig_id,
                     "sub_id": None,
-                    "source": _resolve_image_url(img_tag["src"], paper_url),
+                    "source": urljoin(paper_url, img_tag["src"]),
                     "caption": outer_caption,
                     "sub_caption": None,
                 }

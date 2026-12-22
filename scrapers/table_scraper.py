@@ -251,15 +251,8 @@ def extract_text_and_footnotes(element) -> Tuple[str, List[dict]]:
 
 
 def _dedupe_footnotes(footnotes: List[dict]) -> List[dict]:
-    """Remove duplicate footnotes (same marker + text) from a list."""
-    seen = set()
-    out = []
-    for fn in footnotes:
-        key = (fn["marker"], fn["text"])
-        if key not in seen:
-            seen.add(key)
-            out.append(fn)
-    return out
+    """Remove duplicate footnotes (same marker + text), keeping their order."""
+    return list({(fn["marker"], fn["text"]): fn for fn in footnotes}.values())
 
 
 # ---------------------------------------------------------------------------
@@ -711,20 +704,6 @@ def _append_single_record(
 # ---------------------------------------------------------------------------
 # Internal: in-text references to tables
 # ---------------------------------------------------------------------------
-
-
-def _roman_to_int(s: str) -> int | None:
-    """Convert a Roman numeral string to an integer, or return None if not valid."""
-    roman = {"I": 1, "V": 5, "X": 10, "L": 50, "C": 100, "D": 500, "M": 1000}
-    s = s.upper()
-    if not s or not all(c in roman for c in s):
-        return None
-    result, prev = 0, 0
-    for ch in reversed(s):
-        val = roman[ch]
-        result += val if val >= prev else -val
-        prev = val
-    return result if result > 0 else None
 
 
 # Matches the label portion of a table caption, e.g.:

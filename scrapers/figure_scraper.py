@@ -37,7 +37,6 @@ from __future__ import annotations
 
 import csv
 import logging
-import os
 import re
 import time
 import xml.etree.ElementTree as ET
@@ -150,11 +149,6 @@ def extract_text_with_math(element) -> str:
         alt = element.get("alttext", "")
         return f"${alt}$" if alt else element.get_text()
     return "".join(extract_text_with_math(child) for child in element.children)
-
-
-def _resolve_image_url(raw_src: str, paper_url: str) -> str:
-    """Return an absolute URL for *raw_src*, resolving relative paths against *paper_url*."""
-    return urljoin(paper_url, raw_src)
 
 
 def _outer_caption(fig_tag: BeautifulSoup) -> str:
@@ -314,7 +308,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
             for idx, panel in enumerate(panels):
                 img_tag = panel.find("img")
                 img_src = (
-                    _resolve_image_url(img_tag["src"], paper_url)
+                    urljoin(paper_url, img_tag["src"])
                     if img_tag and img_tag.get("src")
                     else None
                 )
@@ -335,7 +329,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
         else:
             img_tag = fig.find("img")
             img_src = (
-                _resolve_image_url(img_tag["src"], paper_url)
+                urljoin(paper_url, img_tag["src"])
                 if img_tag and img_tag.get("src")
                 else None
             )
