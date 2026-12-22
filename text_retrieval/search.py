@@ -2,8 +2,8 @@
 
 It loads the paragraph vectors full_ranking.py already saved for the fine-tuned model
 (about 5 GB) onto one GPU, so each question is compared with all 3.4M paragraphs in one
-step. The vector cache must come from the same model folder; its folder name records the
-model path and save time.
+step. The vectors must come from the same model weights, which is not checked; the cache
+folder's name records the model path and save time.
 
     searcher = TextSearcher(model_dir, cache_dir, corpus_dirs, device="cuda:0")
     searcher.search("How does ...?", top_k=5)
@@ -69,7 +69,7 @@ class TextSearcher:
             self.model.half()
         self.encode_query = getattr(self.model, "encode_query", self.model.encode)
 
-        # paper id -> month folder, to read a paragraph's text and title only when it is returned
+        # paper id -> its month's paragraphs folder, to read a paragraph's text and title only when it is returned
         self.paper_dirs = {}
         for d in corpus_dirs:
             for f in Path(d).glob("*.json"):

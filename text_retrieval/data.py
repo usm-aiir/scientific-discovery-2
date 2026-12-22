@@ -6,7 +6,9 @@ Two tasks share this code:
   figure     every figure is one document: its caption plus the paragraphs that cite it
              (id = the figure's image id, like 2504.00001_3)
 
-Change the locations for every script at once with environment variables:
+Change the locations for the training and ranking scripts with environment variables (search.py
+takes its paths as arguments):
+  NETSTORE          your netstore folder (default: found by find_netstore)
   SCIDIS_ROOT       the corpus (Behrooz's SciDis folder)
   SCIDIS_QUERIES    questions and paragraph labels (default: the revised set)
   FIGURE_QRELS_DIR  figure labels with F_ ids (written by figure_retrieval/prepare_labels.py)
@@ -23,7 +25,7 @@ from tqdm import tqdm
 
 
 def find_netstore():
-    """~/netstore1 on some machines (e.g. ant), /mnt/netstore1_home/<user> on others (e.g. turing)."""
+    """$NETSTORE if set, else ~/netstore1 (e.g. on ant) or /mnt/netstore1_home/<user> (e.g. on turing)."""
     if os.environ.get("NETSTORE"):
         return os.environ["NETSTORE"]
     for candidate in (
@@ -37,7 +39,7 @@ def find_netstore():
 
 NETSTORE = find_netstore()
 # Models download to the netstore, not the small home disk. This must happen before
-# sentence_transformers is imported, so the other text files import this one first.
+# sentence_transformers is imported, so rank.py and train.py import this one first.
 os.environ.setdefault("HF_HOME", f"{NETSTORE}/HF")
 
 SCIDIS = os.environ.get("SCIDIS_ROOT", "/mnt/netstore1_home/behrooz.mansouri/SciDis")
@@ -53,7 +55,9 @@ TASKS = {
     "paragraph": {
         "data": QUERIES,
         "questions": "{split}_Paragraph.json",
-        "qrels_dir": None,  # the labels sit next to the questions
+        # None: look next to the questions. The README says the labels moved to a qrel/
+        # subfolder on 2026-12-16; until that is settled, pass --*_qrels to full_ranking.py.
+        "qrels_dir": None,
         "qrels": "{split}_Paragraph_qrels.tsv",
         "corpus": [f"{SCIDIS}/{m}/paragraphs" for m in MONTHS],
     },

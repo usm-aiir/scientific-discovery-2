@@ -7,7 +7,7 @@ compare the two on Test.
 
 Results go to <netstore>/text_retrieval/full_ranking/<task>/ (or --out_dir):
   run_test_pretrained.trec, run_test_finetuned.trec   Test run files
-  best_sbert_model/                                   the fine-tuned model (the live search uses it)
+  best_sbert_model/                                   the fine-tuned model (the README says how to use it live)
   loss_curve.png, results.json                        training curve and Test scores
 Corpus vectors are cached in <netstore>/text_retrieval/embedding_cache.
 """
@@ -48,7 +48,9 @@ def parse_args():
     )
     p.add_argument("--corpus", nargs="+", default=None, help="Other corpus folders")
     p.add_argument(
-        "--data_dir", default=None, help="Folder with the {Split}_<Task>.json questions"
+        "--data_dir",
+        default=None,
+        help="Folder with the {Split}_<Task>.json questions (and, for paragraph, the labels)",
     )
     for split in ("train", "val", "test"):
         p.add_argument(

@@ -23,7 +23,7 @@ def cache_folder(cache_dir, model_name, corpus_name, precision):
     """
     The vector-cache folder of one model and corpus, e.g.
     emb_sentence-transformers_all-mpnet-base-v2__paragraph_len384__fp16.
-    search.py and router/settings.json point at these names, so keep the rule.
+    router/settings.json points at one of these names, so keep the rule.
     """
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{model_name}__{corpus_name}__{precision}")
     return Path(cache_dir) / f"emb_{safe}"
@@ -54,7 +54,8 @@ def encode_corpus_chunked(encode_docs, texts, ids, folder, chunk_size, batch_siz
             or np.load(ids_file).tolist() != ids
         ):
             print(
-                f"[WARN] The cache in {folder} is for a different corpus; encoding again."
+                f"[WARN] The cache in {folder} was made with a different corpus or chunk size; "
+                "deleting its vectors and encoding again."
             )
             for f in folder.glob("chunk_*.npy"):
                 f.unlink()

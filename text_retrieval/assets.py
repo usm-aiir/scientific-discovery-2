@@ -2,7 +2,8 @@
 
 It goes to text_retrieval/model/paragraph_revised_v1. The saved paragraph vectors (5 GB) are not
 in the release: on the lab server they are in /mnt/netstore1_home/aubin.mugisha/text_retrieval/embedding_cache
-(the router's settings.json names the folder); elsewhere full_ranking.py builds them in about an hour.
+(the router's settings.json names the folder). Elsewhere they must be encoded again: full_ranking.py saves
+vectors only for its base model and the model it trains, not for the downloaded one.
 
     python -m text_retrieval.assets download
 """

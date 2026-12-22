@@ -49,8 +49,9 @@ python -m text_retrieval.assets download
 ```
 
 The saved paragraph vectors (5 GB) are too big for GitHub. On the lab server they are in
-`/mnt/netstore1_home/aubin.mugisha/text_retrieval/embedding_cache/`; elsewhere, ranking with
-`full_ranking.py` builds them for the model in about an hour.
+`/mnt/netstore1_home/aubin.mugisha/text_retrieval/embedding_cache/`. Elsewhere they must be encoded
+again: `full_ranking.py` saves vectors only for its base model and the model it trains, not for the
+downloaded one.
 
 **Run the experiment**: rank with the pretrained model, fine-tune, rank again, and compare.
 The best model is saved in `best_sbert_model/`:
