@@ -58,7 +58,7 @@ class Searchers:
     """The live retrievers, each with a per-query ranking cache (queries repeat across arms)."""
 
     def __init__(self, config, sources, device):
-        self.sources, self.cache = sources, {}
+        self.cache = {}
         if "table" in sources:
             from table_retrieval.tables.search import RetrievalPipeline
 
