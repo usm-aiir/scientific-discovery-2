@@ -40,7 +40,7 @@ and the orchestrator never calls a search directly; it asks the router.
 
 You need Conda and an NVIDIA GPU. From the repository folder:
 
-```bash
+```sh
 bash scripts/setup.sh          # once: creates the table-retrieval environment
 conda activate table-retrieval
 ```
@@ -50,7 +50,7 @@ All library versions are in `requirements.txt`.
 Then tell Hugging Face where to keep downloaded models. Your home folder is too small, so use
 your netstore folder (add this line to your `~/.bashrc`):
 
-```bash
+```sh
 export HF_HOME=/mnt/netstore1_home/<your user>/HF
 ```
 
@@ -60,7 +60,7 @@ Models are not in git. On the lab server the live system already uses the copies
 `/mnt/netstore1_home/aubin.mugisha/`, so you can skip this step. On another machine, download
 our fine-tuned models from the GitHub releases:
 
-```bash
+```sh
 python -m router.assets download            # router model and routing data
 python -m table_retrieval.assets download   # table index and reranker
 python -m figure_retrieval.assets download  # fine-tuned figure model
@@ -82,13 +82,13 @@ Two search files are too big for GitHub and stay on the lab server:
 
 Search for one question and see what each source found:
 
-```bash
+```sh
 python -m router.search --query "How does REGEN compare with MAGVIT-v2 on DAVIS 2019?" --output result.json
 ```
 
 Go all the way to an answer: search and keep the relevant items, then write the answer:
 
-```bash
+```sh
 python -m orchestrator.select_evidence --query "How does REGEN compare with MAGVIT-v2 on DAVIS 2019?" --output selected.json
 python -m generation.generate_answer --input selected.json --output answer.jsonl
 ```
@@ -113,7 +113,7 @@ notice: ids that must match the labels, scores, which items are kept, citations,
 downloads. They use small made-up examples, so they need no models, data or GPU, and all of
 them run in about 15 seconds:
 
-```bash
+```sh
 python -m pytest                          # everything
 python -m pytest router/tests             # one part
 ```
@@ -121,7 +121,7 @@ python -m pytest router/tests             # one part
 Run them before you commit. To check a new machine's setup with the real models, run one
 question through the whole system (about 10 minutes, needs one free GPU):
 
-```bash
+```sh
 python -m pytest -m gpu
 CUDA_VISIBLE_DEVICES=1 python -m pytest -m gpu    # if someone else is using GPU 0
 ```
@@ -131,7 +131,7 @@ CUDA_VISIBLE_DEVICES=1 python -m pytest -m gpu    # if someone else is using GPU
 These collected figures and tables from arXiv papers and wrote the first questions. They are
 not part of the live system and use their own environment (`bash scripts/install.sh --tools`).
 
-```bash
+```sh
 scripts/run_figure_scrape.sh 24 10    # figures, captions and metadata for October 2024
 scripts/run_table_scrape.sh 24 10     # tables for October 2024
 scripts/run_figure_sample.sh 24 10    # a sample of 200 figures across arXiv categories

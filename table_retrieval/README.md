@@ -7,7 +7,7 @@ whenever a question needs tables, and passes the whole tables on.
 
 From the repository folder:
 
-```bash
+```sh
 python -m table_retrieval.search "which model has the best F1 on SQuAD?"
 ```
 
@@ -44,14 +44,14 @@ such as "nuScenes > 25%", from `tables/headers.py`.
 **Get the saved models** (once, on a new machine). This downloads the index and the reranker into
 `model/`, and skips any that are already there:
 
-```bash
+```sh
 python -m table_retrieval.assets download
 ```
 
 **Run and score a file of questions.** Each run makes a new folder under `results/`, and
 `evaluate` scores the newest one:
 
-```bash
+```sh
 python -m table_retrieval.run_batch --input /mnt/netstore1_home/behrooz.mansouri/SciDis/tableGen/table_query_output_v2/Val.json
 python -m table_retrieval.evaluate
 ```

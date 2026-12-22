@@ -44,7 +44,7 @@ searcher.search("How does accuracy change with model size?", top_k=5)
 
 **Get the fine-tuned model** on a new machine. It goes to `text_retrieval/model/paragraph_revised_v1`:
 
-```bash
+```sh
 python -m text_retrieval.assets download
 ```
 
@@ -56,7 +56,7 @@ downloaded one.
 **Run the experiment**: rank with the pretrained model, fine-tune, rank again, and compare.
 The best model is saved in `best_sbert_model/`:
 
-```bash
+```sh
 CUDA_VISIBLE_DEVICES=0 python -m text_retrieval.full_ranking --task paragraph
 CUDA_VISIBLE_DEVICES=0 python -m text_retrieval.full_ranking --task figure
 ```

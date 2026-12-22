@@ -37,7 +37,7 @@ better results on questions that need several sources, and no real loss on the o
 
 ## Run it
 
-```bash
+```sh
 python -m router.rewrite.gemma --download                     # once, about 16 GB
 python -m router.rewrite.generate --device cuda:1 --limit 8   # a quick look at a few questions
 python -m router.rewrite.generate --device cuda:1             # all Val questions

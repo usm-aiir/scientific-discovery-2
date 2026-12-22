@@ -18,14 +18,14 @@ Two rules:
 
 **Build the index** (once), then **score table search** on Val:
 
-```bash
+```sh
 python -m table_retrieval.experiments.build_index --output results/stage1/index
 python -m table_retrieval.experiments.evaluate_tables          # writes results/stage1/val
 ```
 
 **Rerank** the merged list's top 10, as the live search does, and compare the top 5 before and after:
 
-```bash
+```sh
 D=/mnt/netstore1_home/behrooz.mansouri/SciDis/tableGen/table_query_output_v2
 python -m table_retrieval.experiments.rerank_tables --rankings results/stage1/val \
     --queries $D/Val.json --qrels $D/Val_table_qrels.tsv --output results/stage1/val_reranked
@@ -33,13 +33,13 @@ python -m table_retrieval.experiments.rerank_tables --rankings results/stage1/va
 
 **Fine-tune the reranker.** The live one reached Val nDCG@5 0.897, against 0.843 before fine-tuning:
 
-```bash
+```sh
 python -m table_retrieval.experiments.train_reranker --output <new folder>
 ```
 
 ## Run everything
 
-```bash
+```sh
 bash table_retrieval/experiments/setup.sh     # once
 bash table_retrieval/experiments/run_tables.sh
 ```

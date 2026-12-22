@@ -31,13 +31,13 @@ either one is enough.
 
 **Train a model.** It keeps the epoch with the best Val score and saves it under `router/model/`:
 
-```bash
+```sh
 python -m router.routing.train --train-file router/data/v2/Train.json --val-file router/data/v2/Val.json --seed 42
 ```
 
 **Score a model on Val** at the live cutoff:
 
-```bash
+```sh
 python -m router.routing.evaluate --split Val --data-file router/data/v2/Val.json \
     --checkpoint router/model/modernbert_v2 --cutoff 0.02
 ```

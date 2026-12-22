@@ -48,7 +48,7 @@ figure, so a panel counts as its whole figure everywhere.
 **Get the fine-tuned model** on a new machine. It goes to `figure_retrieval/model/colqwen_revised_v1`;
 the base ColQwen2.5 model downloads from Hugging Face the first time it loads:
 
-```bash
+```sh
 python -m figure_retrieval.assets download
 ```
 
@@ -57,13 +57,13 @@ or build your own (below).
 
 **Train a new model.** This uses all visible GPUs and saves the best version as `best_adapter`:
 
-```bash
+```sh
 RUN_NAME=my_run figure_retrieval/train/train.sh
 ```
 
 **Score it on Val**, and compare it with the base model:
 
-```bash
+```sh
 ADAPTER=/mnt/netstore1_home/aubin.mugisha/figure_retrieval/my_run/best_adapter figure_retrieval/evaluate/run_2x2.sh
 python -m figure_retrieval.evaluate.compare --split Val
 ```
@@ -72,7 +72,7 @@ python -m figure_retrieval.evaluate.compare --split Val
 vectors (see `python -m figure_retrieval.evaluate.scan --help`), build the index from them,
 then point `figure.index` in `router/settings.json` at the new folder:
 
-```bash
+```sh
 python -m figure_retrieval.search build --vectors <saved vectors folder> --output <new index folder>
 ```
 

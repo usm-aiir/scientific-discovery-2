@@ -8,7 +8,7 @@ answer can cite them. The answer itself is written by [generation/](../generatio
 
 From the repository folder:
 
-```bash
+```sh
 python -m orchestrator.select_evidence --query "How does REGEN compare with MAGVIT-v2 on DAVIS 2019?" \
     --output selected.json
 ```
@@ -44,13 +44,13 @@ about a third of a second per item. The first run downloads it from Hugging Face
 
 **Judge saved search results**, one per line (for example, a whole question set):
 
-```bash
+```sh
 python -m orchestrator.select_evidence --input packages.jsonl --output selected.jsonl
 ```
 
 **Test a change** to the model, prompt or cutoff, on Val only:
 
-```bash
+```sh
 # 1. search every Val question and attach its labels (once)
 python -m orchestrator.evaluation.build_judge_set --output <new folder>
 # 2. score every item with a model

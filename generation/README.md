@@ -14,7 +14,7 @@ follow-up searches.
 
 One question, from search to answer:
 
-```bash
+```sh
 python -m orchestrator.select_evidence --query "How does REGEN compare with MAGVIT-v2 on DAVIS 2019?" --output selected.json
 python -m generation.generate_answer --input selected.json --output answer.jsonl
 ```

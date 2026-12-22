@@ -14,7 +14,7 @@ question ──► router model ──► table search  ─┐
 
 From the repository folder:
 
-```bash
+```sh
 python -m router.search --query "How does REGEN compare with MAGVIT-v2 on DAVIS 2019?" --output result.json
 ```
 
@@ -47,7 +47,7 @@ python -m router.search --query "How does REGEN compare with MAGVIT-v2 on DAVIS 
 
 **Set up on a new machine.** Download the router model and data:
 
-```bash
+```sh
 python -m router.assets download
 ```
 
@@ -57,7 +57,7 @@ text and figures from the lab server (paths in `settings.json`).
 **Check that everything works together** after a change. This runs 3 Val questions of each
 type and saves the results and a summary in a new folder under `router/results/`:
 
-```bash
+```sh
 python -m router.check_integration
 python -m router.check_integration --count 25      # a larger sample
 ```
