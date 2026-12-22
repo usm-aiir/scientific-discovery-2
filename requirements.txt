@@ -1,33 +1,29 @@
 # The live system and the experiments. torch stays below 2.14 because colpali-engine
-# (figure retrieval) does not support 2.14 yet.
+# (figure retrieval) does not support 2.14 yet. It also keeps peft below 0.21.
+# The other versions are the latest that work together on Python 3.14.
 torch==2.13.0
-transformers==5.17.0
-numpy==2.2.6
-tokenizers==0.23.2
-huggingface-hub==1.33.0
-safetensors==0.8.0
-tqdm==4.70.1
-beautifulsoup4==4.12.3
+transformers==5.27.1
+numpy==2.5.5
+huggingface-hub==2.8.0
+tqdm==4.70.2
+beautifulsoup4==4.15.0
 
 # Scraping, figures, query generation, and the judge and answer models (not needed by table retrieval alone).
 torchvision==0.28.0
-pandas==2.3.3
-Pillow==12.3.0
-requests==2.32.3
-accelerate==1.15.0
-bitsandbytes==0.50.2
-sentencepiece==0.2.2
-protobuf==7.36.2
+pandas==3.1.2
+Pillow==13.0.0
+requests==2.34.2
+accelerate==1.16.0
+bitsandbytes==0.51.0
 
 # Figure retrieval (ColQwen2.5) and text retrieval (Sentence-BERT).
 colpali-engine==0.3.18
 peft==0.20.0
-sentence-transformers==6.1.0
-datasets==5.0.1
+sentence-transformers==6.3.0
+datasets==5.2.0
 ranx==0.3.21
-matplotlib==3.10.9
+matplotlib==3.11.2
 
-# Editable installation and the retrieval test suite.
-pip==26.2.1
-setuptools==84.0.0
-pytest==8.4.2
+# Editable installation and the test suite.
+setuptools==84.2.1
+pytest==9.2.0

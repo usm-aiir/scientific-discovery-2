@@ -7,7 +7,7 @@ experiment_dir="$script_dir"
 repo_root="$(cd -- "$script_dir/../.." && pwd)"
 env_dir="$experiment_dir/.venv"
 
-python_cmd="${PYTHON:-python3.10}"
+python_cmd="${PYTHON:-python3.14}"
 if ! command -v "$python_cmd" >/dev/null 2>&1; then
     if [[ -n "${PYTHON:-}" ]]; then
         echo "Python executable not found: $PYTHON" >&2
@@ -17,8 +17,8 @@ if ! command -v "$python_cmd" >/dev/null 2>&1; then
 fi
 "$python_cmd" - <<'PY'
 import sys
-if sys.version_info < (3, 10):
-    raise SystemExit('Python 3.10 or newer is required.')
+if sys.version_info < (3, 12):
+    raise SystemExit('Python 3.12 or newer is required.')
 PY
 
 if [[ -e "$env_dir" && ! -f "$env_dir/pyvenv.cfg" ]]; then
@@ -31,8 +31,8 @@ fi
 
 "$env_dir/bin/python" - <<'PY'
 import sys
-if sys.version_info < (3, 10):
-    raise SystemExit('The virtual environment needs Python 3.10 or newer. Move it and rerun setup.')
+if sys.version_info < (3, 12):
+    raise SystemExit('The virtual environment needs Python 3.12 or newer. Move it and rerun setup.')
 PY
 
 "$env_dir/bin/python" -m pip install -r "$repo_root/requirements.txt"

@@ -19,7 +19,7 @@ command -v conda >/dev/null || { echo 'Install Conda first, then rerun bash bin/
 if conda env list --json | python -c 'import json,sys; from pathlib import Path; sys.exit(not any(Path(p).name == sys.argv[1] for p in json.load(sys.stdin)["envs"]))' "$target_env"; then
   echo "$target_env already exists; leaving it unchanged."
 else
-  conda create -y -n scidiscovery --override-channels -c conda-forge python=3.10.12 pip
+  conda create -y -n scidiscovery --override-channels -c conda-forge python=3.14.11 pip
   conda run -n scidiscovery python -m pip install -r requirements.txt
 fi
 echo "Activate it with: conda activate $target_env"
