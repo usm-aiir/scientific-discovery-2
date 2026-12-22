@@ -558,10 +558,6 @@ def parse_table_references(soup: BeautifulSoup) -> dict:
 # ---------------------------------------------------------------------------
 
 
-# The scheme URL that identifies arXiv subject categories in the Atom XML.
-_ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
-
-
 def parse_categories(paper_id: str) -> List[str]:
     """Extract arXiv subject categories via the official arXiv API.
 
@@ -579,7 +575,7 @@ def parse_categories(paper_id: str) -> List[str]:
                 dict.fromkeys(
                     tag.get("term")
                     for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
-                    if tag.get("term") and tag.get("scheme") == _ARXIV_CATEGORY_SCHEME
+                    if "." in tag.get("term", "")
                 )
             )
     except Exception as e:

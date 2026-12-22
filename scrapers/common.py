@@ -24,11 +24,11 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
-def fetch_soup(url: str) -> Optional[BeautifulSoup]:
+def fetch_soup(url: str, max_retries: int = MAX_RETRIES) -> Optional[BeautifulSoup]:
     """
     Download `url` and return a BeautifulSoup parse tree.
 
-    Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
+    Makes up to `max_retries` attempts on connection problems and on any HTTP
     error except 404.
 
     Returns
@@ -37,7 +37,7 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
         The parse tree, or None if the page does not exist (404) or if
         every attempt fails.
     """
-    for attempt in range(1, MAX_RETRIES + 1):
+    for attempt in range(1, max_retries + 1):
         try:
             response = requests.get(url, timeout=30)
             response.raise_for_status()
@@ -50,22 +50,22 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
                 log.debug("404 – paper does not exist: %s", url)
                 return None
             log.warning(
-                "HTTP %s on attempt %d/%d for %s", status, attempt, MAX_RETRIES, url
+                "HTTP %s on attempt %d/%d for %s", status, attempt, max_retries, url
             )
 
         except requests.exceptions.RequestException as exc:
             log.warning(
                 "Request error on attempt %d/%d for %s: %s",
                 attempt,
-                MAX_RETRIES,
+                max_retries,
                 url,
                 exc,
             )
 
-        if attempt < MAX_RETRIES:
+        if attempt < max_retries:
             time.sleep(RETRY_BACKOFF_SECONDS)
 
-    log.error("All %d attempts failed for %s", MAX_RETRIES, url)
+    log.error("All %d attempts failed for %s", max_retries, url)
     return None
 
 

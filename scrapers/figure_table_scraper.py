@@ -97,6 +97,9 @@ ARXIV_HTML_BASE = "https://ar5iv.labs.arxiv.org/html/"
 # How long to wait between papers so we don't hammer the server
 REQUEST_DELAY_SECONDS = 1.0
 
+# A page that fails to load is not tried again
+MAX_RETRIES = 1
+
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-8s  %(message)s",
@@ -138,10 +141,6 @@ def parse_title_abstract(soup: BeautifulSoup) -> Tuple[str, str]:
     return title, abstract
 
 
-# The scheme URL that identifies arXiv subject categories in the Atom XML.
-_ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
-
-
 def parse_categories(paper_id: str) -> List[str]:
     """
     Extract arXiv subject categories via the official arXiv API.
@@ -160,7 +159,7 @@ def parse_categories(paper_id: str) -> List[str]:
                 dict.fromkeys(
                     tag.get("term")
                     for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
-                    if tag.get("term") and tag.get("scheme") == _ARXIV_CATEGORY_SCHEME
+                    if "." in tag.get("term", "")
                 )
             )
     except Exception as exc:
@@ -503,7 +502,7 @@ def _append_single_record(
     records.append(
         {
             "paper_id": paper_id,
-            "table_id": f"{paper_id}_T{table_num}",
+            "table_id": f"Table {table_num}",
             "html_id": wrapper_html_id,
             "table_num": table_num,
             "sub_id": None,
@@ -599,7 +598,7 @@ def process_paper(
     paper_url = ARXIV_HTML_BASE + full_id
     log.info("Processing %s …", paper_url)
 
-    soup = fetch_soup(paper_url)
+    soup = fetch_soup(paper_url, MAX_RETRIES)
     if soup is None:
         return False
 

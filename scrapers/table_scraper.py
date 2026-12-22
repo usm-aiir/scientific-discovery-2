@@ -508,17 +508,13 @@ def _append_single_record(
 
 
 # Matches the label portion of a table caption, e.g.:
-#   "Table 3"  "TABLE III"  "Table A1"  "Tab. 4b"  "Table B.2"  "Table A"
-# A label without digits must be uppercase and stand alone, so that ordinary
-# words ("table of", "table is") are not read as labels.
+#   "Table 3"  "TABLE III"  "Table A1"  "Tab. 4b"  "Table B.2"
 _CAPTION_LABEL_RE = re.compile(
-    r"\b(?i:Tab(?:le)?)(?:"
-    r"\.?\s*(?:([A-Z])[.-]?)?(\d+)"  # digits, optional appendix letter (A1, B.2)
-    r"|(?:\.\s*|\s+)(?:"
-    r"([IVXLCDM]+)(?:[a-z]|\([a-z]\))?"  # Roman numeral, optional sub-table suffix
-    r"|([A-Z])"  # appendix letter alone
-    r")(?:(?![A-Za-z0-9])|(?=[A-Z][a-z]))"  # end of label, or a caption glued to it
-    r")"
+    r"\bTab(?:le|\.?)?\s*"  # Tab / Table / Tab.
+    r"([A-Z]\.?)?"  # optional appendix letter prefix (A, B, A.)
+    r"(\d+|[IVXLCDMivxlcdm]+)"  # Arabic digits OR Roman numerals
+    r"(?:[a-z]|\([a-z]\))?",  # optional sub-table suffix
+    re.IGNORECASE,
 )
 
 
@@ -526,34 +522,13 @@ def _caption_label(caption: str) -> Optional[str]:
     """
     Return the table label in `caption`, or None when it has no label.
 
-    Labels look like ``"3"``, ``"III"``, ``"A1"`` or ``"A"``. ``"B.2"`` is
-    returned as ``"B2"``.
+    Labels look like ``"3"``, ``"III"`` or ``"A1"``. ``"B.2"`` is returned
+    as ``"B2"``.
     """
     m = _CAPTION_LABEL_RE.search(caption)
     if not m:
         return None
-    prefix, digits, roman, letter = m.groups()
-    return (prefix or "") + digits if digits else roman or letter
-
-
-def _reference_pattern(label: str) -> re.Pattern:
-    """Build the pattern that finds mentions of the table called `label`."""
-    if label.isdigit():
-        return re.compile(
-            rf"\bTab(?:le|\.?)?\s*{label}(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
-            re.IGNORECASE,
-        )
-    if label[-1].isdigit():  # appendix label: "A1" is also written "A.1" or "A-1"
-        return re.compile(
-            rf"\bTab(?:le|\.?)?\s*{label[0]}[.-]?{label[1:]}"
-            r"(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
-            re.IGNORECASE,
-        )
-    # Letters only: case matters, or "Table I" would also match "table is".
-    return re.compile(
-        rf"\b(?i:Tab(?:le)?)(?:\.\s*|\s+){label}"
-        r"(?:[a-z]|\([a-z]\)|-[A-Za-z])?(?![A-Za-z0-9]|[.-]\d)"
-    )
+    return (m.group(1) or "").rstrip(".") + m.group(2)
 
 
 def _parse_table_references(soup: BeautifulSoup) -> dict:
@@ -562,7 +537,7 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
 
     Handles:
     - Arabic numerals:   Table 3, Tab. 3, Tab 3a
-    - Roman numerals:    TABLE I, Table II, Tab. IV (uppercase only)
+    - Roman numerals:    TABLE I, Table II, Tab. IV
     - Appendix prefixes: Table A1, Table B.2, Table A
 
     Returns
@@ -606,7 +581,10 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
     body_texts = list(dict.fromkeys(body_texts))
 
     for label in table_labels:
-        pattern = _reference_pattern(label)
+        pattern = re.compile(
+            rf"\bTab(?:le|\.?)?\s*{re.escape(label)}(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
+            re.IGNORECASE,
+        )
         references[label] = [text for text in body_texts if pattern.search(text)]
 
     return references
