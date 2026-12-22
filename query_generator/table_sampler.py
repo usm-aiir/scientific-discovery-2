@@ -212,7 +212,7 @@ def merge_dataframes(
 
     # Drop rows missing required fields — these can't produce a usable sample row.
     # Required: title, abstract, and caption. Categories is NOT required — tables
-    # without categories can still appear in gap-fill sampling. Requiring it would
+    # without categories are sampled as their own category. Requiring it would
     # discard good data from months scraped before the category API fix.
     before = len(merged)
     merged = merged[
@@ -441,8 +441,7 @@ def build_output(
 
     subset["category"] = subset["table_id"].map(cat_lookup).fillna("")
 
-    # Build paper_url from paper_id so it's always populated, regardless of
-    # whether the metadata TSV covers that paper's month.
+    # Build paper_url from paper_id so it's always populated.
     subset["paper_url"] = ARXIV_HTML_BASE + subset["paper_id"].astype(str)
 
     # Build table_url by appending the in-page anchor from html_id.

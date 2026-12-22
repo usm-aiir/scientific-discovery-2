@@ -486,7 +486,7 @@ class GemmaChat:
 
     def chat(self, messages: list[dict], temperature: float = 0.7, image=None) -> str:
         """
-        Run one forward pass with the given chat messages and return the response text.
+        Generate a reply to the given chat messages and return the response text.
 
         Parameters
         ----------
@@ -541,7 +541,7 @@ class GemmaChat:
             )
 
         # Move tensors to the embedding layer's device; cast floats to float16
-        # (Turing GPUs have no bfloat16 CUDA kernels).
+        # (Turing GPUs have no native bfloat16 support).
         inputs = {}
         for k, v in raw_inputs.items():
             if not isinstance(v, torch.Tensor):
