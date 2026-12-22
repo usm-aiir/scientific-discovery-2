@@ -76,7 +76,7 @@ def parse_args():
         "--max_seq_length",
         type=int,
         default=384,
-        help="384 is what all-mpnet-base-v2 was trained with",
+        help="384 is the default limit of all-mpnet-base-v2",
     )
     p.add_argument(
         "--min_gap",
