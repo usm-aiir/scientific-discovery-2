@@ -125,9 +125,9 @@ def main(argv=None):
                 + "\n"
             )
             out.flush()
-            if sum(per_type.values()) % 25 == 0:
+            if per_type.total() % 25 == 0:
                 print(
-                    f"  {sum(per_type.values())} questions, {n_items} items, "
+                    f"  {per_type.total()} questions, {n_items} items, "
                     f"{(time.time() - start) / max(n_items, 1):.2f} s/item",
                     flush=True,
                 )
