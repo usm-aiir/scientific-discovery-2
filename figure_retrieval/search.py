@@ -151,7 +151,6 @@ class FigureIndex:
         self.owner = torch.repeat_interleave(torch.arange(len(lengths)), lengths).to(
             self.device
         )
-        self.offsets = offsets
         self.chunk = chunk_vectors
 
     def __len__(self):
