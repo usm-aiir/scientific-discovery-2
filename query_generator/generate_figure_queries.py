@@ -264,7 +264,8 @@ def attach_image_paths(df: pd.DataFrame, figures_dir: str) -> pd.DataFrame:
 
 def primary_category(categories_str: str) -> str:
     """Return the first arXiv category listed, or 'unknown' if none."""
-    return (categories_str or "").split(";")[0].strip() or "unknown"
+    categories_str = (categories_str or "").strip()
+    return categories_str.split()[0] if categories_str else "unknown"
 
 
 def caption_len_bucket(caption: str, sub_caption: str) -> str:
@@ -692,10 +693,7 @@ def run_agent1(
         )
         return None
 
-    # Remove figure numbers such as "Figure 3", "Fig. 2b" or "Figure S1(a)".
-    query = re.sub(
-        r"(?i)\bfig(?:ure)?s?\.?\s*[a-z]?\d+[a-z]?\b(?:\s?\([a-z]\))?", "", query
-    )
+    query = re.sub(r"(?i)\b(fig(ure)?\.?\s*[0-9a-z]+)\b", "", query)
     query = " ".join(query.split())
     return query or None
 
@@ -755,8 +753,8 @@ def generate_query_for_figure(
         if query is None:
             log.info("  attempt %d: Agent 1 produced no parseable query.", attempt)
             feedback = (
-                "Your previous response was not valid JSON with a filled-in 'query' field. "
-                "Return only the JSON object, with a real query and no <placeholders>."
+                "Your previous response was not valid JSON with a 'query' field. "
+                "Return only the JSON object."
             )
             continue
         verdict, feedback = run_agent2(chat, row, query)

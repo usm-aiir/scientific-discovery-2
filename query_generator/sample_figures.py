@@ -34,7 +34,6 @@ Examples
 import argparse
 import logging
 import random
-from pathlib import Path
 
 import pandas as pd
 
@@ -86,13 +85,14 @@ def parse_args() -> argparse.Namespace:
         default="arxiv_data",
         help="Root directory of scraper output (default: arxiv_data)",
     )
+    args, _ = parser.parse_known_args()
+    default_output = f"{args.year}{args.month}_sampled_figures.tsv"
     parser.add_argument(
         "--output_tsv",
+        default=default_output,
         help="Output file path (default: <year><month>_sampled_figures.tsv)",
     )
-    args = parser.parse_args()
-    args.output_tsv = args.output_tsv or f"{args.year}{args.month}_sampled_figures.tsv"
-    return args
+    return parser.parse_args()
 
 
 # ---------------------------------------------------------------------------
@@ -106,9 +106,8 @@ def load_data(data_dir: str, year: str, month: str) -> pd.DataFrame:
 
     They are merged into a single DataFrame, which is returned.
     """
-    # Read everything as text: as a number, paper id 2410.00010 would become 2410.0001.
     captions, references, metadata = (
-        pd.read_csv(f"{data_dir}/{name}.tsv", sep="\t", dtype=str)
+        pd.read_csv(f"{data_dir}/{name}.tsv", sep="\t")
         for name in (
             f"captions/{year}_{month}",
             f"references/ref_{year}_{month}",
@@ -176,8 +175,7 @@ def _first_category(categories_str) -> str:
 def _figure_dict(row: dict, sampling_category: str = "") -> dict:
     """Build a figure record dict from a DataFrame row."""
     paper_url = row["url"]
-    html_id = row.get("html_id")
-    html_id = "" if pd.isna(html_id) else str(html_id).strip()
+    html_id = str(row.get("html_id", "") or "").strip()
     figure_url = f"{paper_url}#{html_id}" if html_id else paper_url
 
     # Use caption if non-empty; fall back to sub_caption.
@@ -246,9 +244,7 @@ def sample_figures(merged: pd.DataFrame) -> list[dict]:
     if needed > 0:
         remaining = [
             _figure_dict(row, sampling_category=_first_category(row["categories"]))
-            for row in merged.drop_duplicates(["paper_id", "figure_id"]).to_dict(
-                "records"
-            )
+            for row in merged.to_dict("records")
             if (row["paper_id"], row["figure_id"]) not in by_id
         ]
         log.info(
@@ -323,7 +319,6 @@ def main() -> None:
     figures = sample_figures(merged)
     df = build_output_df(figures)
 
-    Path(args.output_tsv).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.output_tsv, sep="\t", index=False)
     log.info("Saved %d figures to %s.", len(df), args.output_tsv)
 

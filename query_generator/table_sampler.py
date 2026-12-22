@@ -246,9 +246,6 @@ def build_category_index(merged_df: pd.DataFrame) -> Dict[str, List[str]]:
     # Deduplicate within each bucket (preserve first-seen order).
     index = {k: list(dict.fromkeys(v)) for k, v in index.items()}
 
-    if not index:
-        raise ValueError("Category index is empty -- nothing to sample.")
-
     sizes = [len(v) for v in index.values()]
     log.info(
         "Category index: %d categories | pool sizes min=%d, max=%d, total_unique=%d.",
@@ -280,6 +277,9 @@ def _allocate_slots(
     categories = list(category_index.keys())
     sizes = [len(category_index[c]) for c in categories]
     grand_total = sum(sizes)
+
+    if grand_total == 0:
+        raise ValueError("Category index is empty -- nothing to sample.")
 
     raw = [total * s / grand_total for s in sizes]
     floored = [max(1, math.floor(r)) for r in raw]
@@ -385,7 +385,7 @@ def stratified_sample(
         )
         selected.update(remaining[:gap])
 
-    result = sorted(selected)[:sample_size]
+    result = list(selected)[:sample_size]
     log.info("Final sample: %d unique tables.", len(result))
     return result
 
