@@ -5,8 +5,8 @@ The revised questions use ids like F_14 or T_2001, while the original label file
 prefix added. It checks that every label belongs to a question and every question has labels,
 records file checksums in manifest.json, and never overwrites a folder.
 
-    python -m figure_retrieval.prepare_labels --output_dir ~/scidis_revised/figure
-    python -m figure_retrieval.prepare_labels --modality table --output_dir ~/scidis_revised/table
+    python -m figure_retrieval.prepare_labels --output_dir $NETSTORE/scidis_revised/figure
+    python -m figure_retrieval.prepare_labels --modality table --output_dir $NETSTORE/scidis_revised/table
 """
 
 import argparse

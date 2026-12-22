@@ -1,9 +1,9 @@
 """Score every image in the corpus for a set of questions and write a run file.
 
 Use it to measure a model (base ColQwen2.5 or a fine-tuned adapter) on Val or Test. Images
-are read in batches and only the best --top_k per question are kept, so memory stays small
+are read in batches and only the best --top_k images per question are kept, so memory stays small
 whatever the corpus size. It writes <output> with whole figures (panels counted as their
-figure, as in the labels) and <output>.panels.trec with the exact images. --qrels also prints
+figure, as in the labels) and <output without its extension>.panels.trec with the exact images. --qrels also prints
 the scores; --save_embeddings keeps every image's vectors, which search.py turns into the
 live index.
 
@@ -188,7 +188,7 @@ def parse_args():
     p.add_argument(
         "--quantize_inference",
         action="store_true",
-        help="Load in 4-bit; only to match an adapter trained with --quantize",
+        help="Load the model in 4-bit; the live search cannot use the saved vectors",
     )
     p.add_argument(
         "--image_batch_size",
@@ -200,7 +200,12 @@ def parse_args():
         "--num_workers", type=int, default=4, help="Data-loading workers per GPU"
     )
     p.add_argument("--query_batch_size", type=int, default=16)
-    p.add_argument("--top_k", type=int, default=100)
+    p.add_argument(
+        "--top_k",
+        type=int,
+        default=100,
+        help="Images kept per question; panels of one figure are merged afterwards",
+    )
     p.add_argument("--run_tag", default=None)
     p.add_argument("--checkpoint_every", type=int, default=500)
     p.add_argument(
@@ -455,7 +460,7 @@ def main():
     )
     if stats["failed_images"] or stats["skipped_batches"]:
         print(
-            "  [WARN] Part of the corpus was never scored, so the scores are too low."
+            "  [WARN] Part of the corpus was never scored, so the scores may be off."
         )
 
     # --- run files

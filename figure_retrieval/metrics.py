@@ -1,7 +1,8 @@
 """Retrieval scores (nDCG@k, Recall@k, MRR), with panels counted as their whole figure.
 
 Kept free of extra libraries so training can score itself; evaluate/compare.py uses ranx for
-the full comparison with significance tests.
+the full comparison with significance tests. Its numbers can differ: ranx's nDCG uses linear
+gains, and it counts questions missing from the run as 0.
 """
 
 import math

@@ -7,8 +7,8 @@
 #   ./train.sh                                   # -> $NETSTORE/figure_retrieval/colqwen_<time>
 #   RUN_NAME=colqwen_lr1e-4 ./train.sh --lr 1e-4 # extra arguments override the recipe
 #   CUDA_VISIBLE_DEVICES=0 ./train.sh            # one GPU
-# Small GPU? Fewer questions per step, accumulated over several steps:
-#   CUDA_VISIBLE_DEVICES=0 ./train.sh --train_batch_size 2 --hard_negatives 2 --grad_accum_steps 8
+# Small GPU? Embed fewer images at a time (same batch, slower):
+#   CUDA_VISIBLE_DEVICES=0 ./train.sh --image_chunk_size 1
 # Every option: python -m figure_retrieval.train.train --help
 
 set -euo pipefail

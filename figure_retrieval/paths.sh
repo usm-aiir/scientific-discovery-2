@@ -1,5 +1,6 @@
 # Shared data and output locations for the figure shell scripts (sourced, not run).
-# Set any of these variables before running a script to override it.
+# To override a location, set NETSTORE, SCIDIS_ROOT, SCIDIS_QUERIES, FIGURE_QRELS_DIR,
+# IMAGE_DIRS, FIGURE_OUT_ROOT or HF_HOME before running a script.
 
 # Netstore location differs between machines: ~/netstore1 on some (e.g. ant),
 # /mnt/netstore1_home/<user> on others (e.g. turing). Use whichever exists.

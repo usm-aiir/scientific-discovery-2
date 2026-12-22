@@ -84,7 +84,7 @@ def parse_args():
         "--train_batch_size",
         type=int,
         default=32,
-        help="Questions per step over all GPUs (must divide by the number of GPUs)",
+        help="Questions per step over all GPUs (must be divisible by the number of GPUs)",
     )
     p.add_argument(
         "--grad_accum_steps",
@@ -166,7 +166,8 @@ def parse_args():
     p.add_argument(
         "--new_adapter",
         action="store_true",
-        help="Start a new LoRA adapter instead of training the pretrained one (discards it)",
+        help="Start new LoRA layers in the language model instead of training the pretrained "
+        "ones; the pretrained LoRA on custom_text_proj stays",
     )
     p.add_argument("--lora_r", type=int, default=16)
     p.add_argument("--lora_alpha", type=int, default=32)
@@ -184,7 +185,10 @@ def parse_args():
 
 
 class PairDataset(Dataset):
-    """One example per (question, relevant figure) pair whose image is on disk."""
+    """One example per (question, relevant figure) pair whose whole-figure image is on disk.
+
+    Figures that only have panel images are not used.
+    """
 
     def __init__(self, queries, qrels, doc_index):
         self.pairs = []
@@ -206,7 +210,7 @@ class PairDataset(Dataset):
             )
         if no_image:
             print(
-                f"[WARN] {no_image} (question, figure) pairs name an image that is not on disk."
+                f"[WARN] {no_image} (question, figure) pairs have no whole-figure image on disk."
             )
         print(f"Built {len(self.pairs)} training pairs.")
 
@@ -444,7 +448,8 @@ def make_trainable(model, args, has_pretrained_adapter):
     else:
         if has_pretrained_adapter:
             print(
-                "[WARN] --new_adapter replaces the pretrained adapter; training starts from the base model."
+                "[WARN] --new_adapter starts new LoRA layers in the language model; the pretrained "
+                "LoRA on custom_text_proj stays."
             )
         model = get_peft_model(
             model,
@@ -504,7 +509,7 @@ def main():
         raise SystemExit("Training needs a CUDA GPU.")
     if args.train_batch_size % world:
         raise SystemExit(
-            f"--train_batch_size ({args.train_batch_size}) must divide by the number of GPUs ({world})."
+            f"--train_batch_size ({args.train_batch_size}) must be divisible by the number of GPUs ({world})."
         )
     local_batch = args.train_batch_size // world
     print(

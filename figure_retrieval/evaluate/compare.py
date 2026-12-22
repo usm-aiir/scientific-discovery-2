@@ -8,7 +8,7 @@ question difficulty.
     python -m figure_retrieval.evaluate.compare --run base=runs_2x2_Val/base_4bit.trec \\
         --run lr1e5=runs_lr1e5/finetuned_4bit.trec --baseline base --challenger lr1e5
 
-Relative run paths start at --data_dir.
+Relative --run, --qrels and --queries paths start at --data_dir.
 """
 
 import argparse
@@ -37,7 +37,7 @@ QUERIES_DIR = Path(os.environ.get("SCIDIS_QUERIES", SCIDIS / "SciDis_Queries_Rev
 
 
 def netstore():
-    """~/netstore1 on some machines (e.g. ant), /mnt/netstore1_home/<user> on others (e.g. turing)."""
+    """$NETSTORE if set, else ~/netstore1 on some machines (e.g. ant), /mnt/netstore1_home/<user> on others (e.g. turing)."""
     if os.environ.get("NETSTORE"):
         return Path(os.environ["NETSTORE"])
     for cand in (
@@ -94,7 +94,7 @@ def main():
     p.add_argument(
         "--data_dir",
         default=str(default_data_dir()),
-        help="Folder that relative --run paths start from",
+        help="Folder that relative --run, --qrels and --queries paths start from",
     )
     p.add_argument(
         "--split",
@@ -164,7 +164,7 @@ def main():
     # ---------------------------------------------------------------- overall
     # make_comparable=True: a question missing from a run scores 0 instead of being dropped.
     print("\n" + "=" * 70)
-    print("OVERALL (mean over all test queries)")
+    print("OVERALL (mean over all labeled queries)")
     print("=" * 70)
     overall = {
         name: evaluate(qrels, run, METRICS, make_comparable=True)
@@ -217,7 +217,7 @@ def main():
     )
     zero = (df[[f"{n}__ndcg@10" for n in runs]] == 0).all(axis=1).sum()
     print(
-        f"  queries where EVERY run scores 0: {zero}  "
+        f"  queries where EVERY run has nDCG@10 = 0: {zero}  "
         f"(often relevant figures missing from disk, or genuinely hard queries)"
     )
 

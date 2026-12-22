@@ -16,7 +16,8 @@ from PIL import Image, ImageFile, PngImagePlugin
 IMAGE_EXTS = {".jpg", ".jpeg", ".png", ".bmp", ".tif", ".tiff", ".webp"}
 
 # Pillow refuses very large images and PNGs with big metadata, which this trusted
-# corpus has. Raise the limits once for every script that imports this file.
+# corpus has. Raise the limits once for every script that imports this file, and load
+# files that are cut off instead of failing on them.
 Image.MAX_IMAGE_PIXELS = None
 PngImagePlugin.MAX_TEXT_CHUNK = 200 * 1024 * 1024
 ImageFile.LOAD_TRUNCATED_IMAGES = True

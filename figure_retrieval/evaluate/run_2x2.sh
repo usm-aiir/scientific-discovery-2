@@ -12,7 +12,7 @@
 # Run only some of the four runs (any of: base_bf16 finetuned_bf16 base_4bit finetuned_4bit):
 #   RUNS="base_bf16 base_4bit" ./run_2x2.sh
 #
-# Save each run's image vectors (for later questions and the live search) with
+# Save each run's image vectors (for later questions; the live search needs a bf16 run) with
 #   SAVE_EMBEDDINGS_DIR=$NETSTORE/figure_retrieval/<run>_vectors  (one sub-folder per run; ~52 GB each)
 # Compare the runs afterwards with: python -m figure_retrieval.evaluate.compare --split $SPLIT
 #
@@ -32,7 +32,7 @@ OUT_DIR="${OUT_DIR:-$OUT_ROOT/runs_2x2_${SPLIT}}"
 RUNS="${RUNS:-base_bf16 finetuned_bf16 base_4bit finetuned_4bit}"
 SAVE_EMBEDDINGS_DIR="${SAVE_EMBEDDINGS_DIR:-}"
 
-# Run on GPU 1 so GPU 0 stays free for training.
+# Uses GPU 1 by default so GPU 0 stays free for training; set CUDA_VISIBLE_DEVICES to change it.
 export CUDA_VISIBLE_DEVICES="${CUDA_VISIBLE_DEVICES:-1}"
 
 # Fail early with a clear message if something is missing.

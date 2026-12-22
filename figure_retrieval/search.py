@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .data import IMAGE_EXTS, parent_figure_id
+from .data import corpus_images, parent_figure_id
 from .model import DEFAULT_QUERY_PREFIX, load_colqwen, set_query_prefix
 
 MAX_REFERENCES = 5  # citing paragraphs kept per figure, as in text figure search
@@ -68,12 +68,8 @@ def build_index(vectors_dir, output_dir):
             f"[ERROR] Found {len(files)} shards, manifest says {manifest['shards']}."
         )
 
-    paths = {}
-    for root in manifest["image_dir"]:
-        for name in os.listdir(root):
-            p = Path(root) / name
-            if p.suffix.lower() in IMAGE_EXTS:
-                paths.setdefault(p.stem, str(p))
+    # the same images, in the same order, as the scan
+    paths = {doc_id: str(path) for doc_id, path in corpus_images(manifest["image_dir"])}
 
     total, dim = manifest["vectors"], manifest["dim"]
     output_dir.mkdir(parents=True)
@@ -238,7 +234,8 @@ class FigureSearcher:
         )
         if manifest.get("quantize_inference"):
             raise ValueError(
-                "The index was built with a 4-bit model; load the matching model."
+                "The live search does not support a 4-bit index; scan again without "
+                "--quantize_inference and rebuild it."
             )
         self.model, self.processor = load_colqwen(source, {"": self.index.device})
         self.model.eval()

@@ -41,7 +41,7 @@ def scan(tmp_path):
     for rank, ids in docs.items():
         chunks = []
         for k, d in enumerate(ids):
-            vecs[d] = _vectors(lengths[d], seed=hash(d) % 1000)
+            vecs[d] = _vectors(lengths[d], seed=len(vecs))
             chunks.append(vecs[d])
             (images / f"{d}.png").write_bytes(b"")
         offsets = torch.cumsum(torch.tensor([0] + [len(c) for c in chunks]), 0)
@@ -143,7 +143,7 @@ def test_search_ranks_whole_figures_with_panel_details(scan, tmp_path):
     items = found["items"]
     assert [i["rank"] for i in items] == [1, 2, 3]
     assert items[0]["item_id"] == "2503.00001_2"  # panel -> whole figure id
-    # widened past 2 candidates, no repeats
+    # widened until 3 different figures were found
     assert len({i["item_id"] for i in items}) == 3
     top = items[0]
     assert top["modality"] == "figure" and top["source"] == {
