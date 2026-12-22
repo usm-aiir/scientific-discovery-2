@@ -1,12 +1,11 @@
 #!/usr/bin/env python3
-"""
-generate_figure_queries.py
-==========================
+r"""
+Generate natural-language search queries grounded in arXiv figures.
+
 Scientific Discovery
 Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 
-Two-agent LLM pipeline for generating natural-language search queries
-grounded in arXiv figures.
+A two-agent LLM pipeline writes and reviews the queries.
 
 Pipeline
 --------
@@ -45,21 +44,21 @@ paper_id, figure_id, sub_id, query
 
 Usage
 -----
-    python generate_figure_queries.py \\
-        --captions_tsv arxiv_data/captions/24_10.tsv \\
-        --metadata_tsv arxiv_data/figure_metadata_24_10.tsv \\
-        --ref_tsv      arxiv_data/references/ref_24_10.tsv \\
-        --figures_dir  arxiv_data/figures \\
+    python generate_figure_queries.py \
+        --captions_tsv arxiv_data/captions/24_10.tsv \
+        --metadata_tsv arxiv_data/figure_metadata_24_10.tsv \
+        --ref_tsv      arxiv_data/references/ref_24_10.tsv \
+        --figures_dir  arxiv_data/figures \
         --output_tsv   queries_200.tsv
 
-Example
--------
-    python generate_figure_queries.py \\
-        --captions_tsv arxiv_data/captions/24_10.tsv \\
-        --metadata_tsv arxiv_data/figure_metadata_24_10.tsv \\
-        --ref_tsv      arxiv_data/references/ref_24_10.tsv \\
-        --figures_dir  arxiv_data/figures \\
-        --output_tsv   queries_200.tsv \\
+Examples
+--------
+    python generate_figure_queries.py \
+        --captions_tsv arxiv_data/captions/24_10.tsv \
+        --metadata_tsv arxiv_data/figure_metadata_24_10.tsv \
+        --ref_tsv      arxiv_data/references/ref_24_10.tsv \
+        --figures_dir  arxiv_data/figures \
+        --output_tsv   queries_200.tsv \
         --target 200 --model_name google/gemma-4-31B-it
 """
 
@@ -168,11 +167,15 @@ the fix needed>"}"""
 
 def load_data(captions_tsv: str, metadata_tsv: str, ref_tsv: str) -> pd.DataFrame:
     """
-    Load captions, metadata, and reference TSVs, join them into one DataFrame,
-    and return rows that have a non-empty caption.
+    Load captions, metadata, and reference TSVs and join them into one DataFrame.
 
     Multiple reference paragraphs for the same (paper_id, figure_id) pair are
     collapsed into a single string separated by " || ".
+
+    Returns
+    -------
+    pd.DataFrame
+        The rows that have a non-empty caption.
     """
     df_cap = pd.read_csv(captions_tsv, sep="\t", dtype=str, keep_default_na=False)
     df_meta = pd.read_csv(metadata_tsv, sep="\t", dtype=str, keep_default_na=False)
@@ -242,6 +245,7 @@ def resolve_image_path(
 def attach_image_paths(df: pd.DataFrame, figures_dir: str) -> pd.DataFrame:
     """
     Add an 'image_path' column to df and drop rows whose image is not on disk.
+
     Logs how many rows were kept vs. dropped.
     """
     df = df.copy()
@@ -292,8 +296,9 @@ def build_diverse_candidate_order(
     seed: int = DEFAULT_SEED,
 ) -> list[int]:
     """
-    Return a list of row indices (into df) in the order they should be
-    attempted, satisfying:
+    Return the row indices (into df) in the order they should be attempted.
+
+    The order satisfies:
       - at most one figure per paper
       - round-robin across arXiv categories (keeps the list balanced)
       - within each category, captions alternate across length buckets
@@ -361,8 +366,9 @@ def build_diverse_candidate_order(
 
 def _normalize_messages_for_template(messages: list[dict]) -> list[dict]:
     """
-    Ensure every message's content is in the typed-dict list format that
-    Gemma 4's chat template expects, i.e.:
+    Ensure every message's content is in the typed-dict list format.
+
+    This is what Gemma 4's chat template expects, i.e.:
         {"role": "...", "content": [{"type": "text", "text": "..."}]}
     """
     normalized = []
@@ -493,11 +499,16 @@ class GemmaChat:
         messages : list[dict]
             Standard chat messages with "role" and "content" keys.  Content may
             be a plain string or a list of typed-dict parts.
-        temperature : float
+        temperature : float, optional
             Sampling temperature.  Pass 0.0 for greedy decoding.
-        image : PIL.Image.Image or None
+        image : PIL.Image.Image, optional
             When provided, the image is prepended to the first user turn as a
             visual input so the model can reason from the figure pixels.
+
+        Returns
+        -------
+        str
+            The response text.
         """
         import torch
 
@@ -589,9 +600,7 @@ class GemmaChat:
 
 
 def extract_json(text: str) -> dict | None:
-    """
-    Pull the first {...} JSON object out of a model response, or return None.
-    """
+    """Pull the first {...} JSON object out of a model response, or return None."""
     text = re.sub(r"^```(json)?", "", text.strip()).strip()
     text = re.sub(r"```$", "", text).strip()
 
@@ -643,8 +652,11 @@ def run_agent1(
     If feedback is provided (whether from a rejection or a parse failure on
     the previous attempt), it is included in the prompt so Agent 1 can revise.
 
-    Returns the query string, or None if the response could not be parsed or the
-    query is empty or a placeholder.
+    Returns
+    -------
+    str or None
+        The query string, or None if the response could not be parsed or the
+        query is empty or a placeholder.
     """
     from PIL import Image as PILImage
 
@@ -700,8 +712,12 @@ def run_agent2(chat: GemmaChat, row: pd.Series, query: str) -> tuple[str, str]:
     """
     Agent 2 (Reviewer): accept or reject a proposed query.
 
-    Returns a tuple of (verdict, feedback) where verdict is "ACCEPT" or "REJECT"
-    and feedback is the reviewer's note, used for the next draft on rejection.
+    Returns
+    -------
+    verdict : str
+        "ACCEPT" or "REJECT".
+    feedback : str
+        The reviewer's note, used for the next draft on rejection.
     """
     context = figure_context_block(row)
     user_msg = (
@@ -735,7 +751,11 @@ def generate_query_for_figure(
     Agent 1 drafts a query; Agent 2 accepts or rejects it with feedback.
     Feedback from both parse failures and rejections is passed back to
     Agent 1 on the next attempt. Repeats up to max_rounds times.
-    Returns the accepted query string, or None if no query was accepted.
+
+    Returns
+    -------
+    str or None
+        The accepted query string, or None if no query was accepted.
     """
     query, feedback = None, None
     for attempt in range(1, max_rounds + 1):
@@ -761,8 +781,9 @@ def generate_query_for_figure(
 
 def load_already_done(output_tsv: str) -> set[str]:
     """
-    Return the set of paper IDs that already have an accepted query in the
-    output TSV (used to safely resume an interrupted run).
+    Return the paper IDs that already have an accepted query in the output TSV.
+
+    Used to safely resume an interrupted run.
     """
     done: set[str] = set()
     if os.path.isfile(output_tsv):

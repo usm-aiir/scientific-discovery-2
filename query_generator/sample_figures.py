@@ -1,11 +1,11 @@
 """
-sample_figures.py
-=================
+Sample figures from a scraped arXiv month, for writing queries by hand.
+
 Scientific Discovery
 Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 
 Samples up to 200 figures from a scraped arXiv month, stratified by
-subject category, and writes the result to a TSV with blank query columns, for writing queries by hand.
+subject category, and writes the result to a TSV with blank query columns.
 
 Strategy
 --------
@@ -25,8 +25,8 @@ Usage
 -----
     python sample_figures.py <year> <month> [--data_dir DIR] [--output_tsv FILE]
 
-Example
--------
+Examples
+--------
     python sample_figures.py 24 10
     python sample_figures.py 24 10 --output_tsv results/sampled.tsv
 """
@@ -102,8 +102,9 @@ def parse_args() -> argparse.Namespace:
 
 def load_data(data_dir: str, year: str, month: str) -> pd.DataFrame:
     """
-    Load captions, references, and metadata for the given year/month,
-    merge them into a single DataFrame, and return it.
+    Load captions, references, and metadata for the given year/month.
+
+    They are merged into a single DataFrame, which is returned.
     """
     # Read everything as text: as a number, paper id 2410.00010 would become 2410.0001.
     captions, references, metadata = (
@@ -269,8 +270,9 @@ def sample_figures(merged: pd.DataFrame) -> list[dict]:
 
 def build_output_df(figures: list[dict]) -> pd.DataFrame:
     """
-    Convert the list of figure dicts to a clean DataFrame with the expected
-    column names, cleaned text fields, and empty query columns.
+    Convert the list of figure dicts to a clean DataFrame.
+
+    It has the expected column names, cleaned text fields, and empty query columns.
     """
     df = pd.DataFrame(figures)
 

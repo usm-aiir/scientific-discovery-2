@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """
-table_sampler.py
-================
+Sample tables from a scraped arXiv month.
+
 Scientific Discovery
 Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 
@@ -20,8 +20,8 @@ Usage
 -----
   python table_sampler.py <year> <month> [output_dir] [output_tsv]
 
-Example
--------
+Examples
+--------
   python table_sampler.py 24 03
   python table_sampler.py 24 03 arxiv_data 2403_sampled_tables.tsv
 """
@@ -86,8 +86,7 @@ log = logging.getLogger(__name__)
 
 def load_tables(output_dir: Path, year: str, month: str) -> pd.DataFrame:
     """
-    Load the tables/<year>_<month>.jsonl file for the given month and
-    return a DataFrame of table records.
+    Load the tables/<year>_<month>.jsonl file as a DataFrame of table records.
 
     Each JSONL line is one table record written by table_scraper.py.
     The references field is a list of paragraph strings; we join them
@@ -281,8 +280,7 @@ def _allocate_slots(
     total: int,
 ) -> Dict[str, int]:
     """
-    Proportionally divide total sampling slots across categories, with
-    at least 1 slot per category.
+    Proportionally divide total sampling slots, with at least 1 slot per category.
 
     Uses the Hamilton (largest-remainder) method, so allocations normally sum to
     exactly total. If the 1-slot minimum pushes the sum over total, each of the
@@ -413,9 +411,10 @@ def build_output(
     category_index: Dict[str, List[str]],
 ) -> pd.DataFrame:
     """
-    Subset the merged DataFrame to the sampled table IDs and attach a
-    category column listing every category the table's paper belongs to
-    (sorted, comma-separated) so no rows are duplicated.
+    Subset the merged DataFrame to the sampled table IDs.
+
+    Also attaches a category column listing every category the table's paper
+    belongs to (sorted, comma-separated) so no rows are duplicated.
     """
     table_to_cats: Dict[str, List[str]] = {}
     for cat, ids in category_index.items():
@@ -494,7 +493,7 @@ def main(
     seed: int = RANDOM_SEED,
 ) -> pd.DataFrame:
     """
-    End-to-end pipeline for a single year/month:
+    Run the end-to-end pipeline for a single year/month.
 
       load tables/<year>_<month>.jsonl
         + load table_metadata_<year>_<month>.tsv
@@ -504,8 +503,11 @@ def main(
         -> build output DataFrame
         -> write TSV
 
-    Returns the output DataFrame so callers can inspect it without re-reading
-    the file (useful in notebooks or when importing this module).
+    Returns
+    -------
+    pd.DataFrame
+        The output DataFrame, so callers can inspect it without re-reading
+        the file (useful in notebooks or when importing this module).
     """
     log.info(
         "=== table_sampler.py  %s/%s  output_dir=%s  seed=%d  target=%d tables ===",
