@@ -30,7 +30,7 @@ from pathlib import Path
 import numpy as np
 import torch
 
-from .data import corpus_images, parent_figure_id
+from .data import IMAGE_EXTS, parent_figure_id
 from .model import DEFAULT_QUERY_PREFIX, load_colqwen, set_query_prefix
 
 MAX_REFERENCES = 5  # citing paragraphs kept per figure, as in text figure search
@@ -68,8 +68,12 @@ def build_index(vectors_dir, output_dir):
             f"[ERROR] Found {len(files)} shards, manifest says {manifest['shards']}."
         )
 
-    # the same images, in the same order, as the scan
-    paths = {doc_id: str(path) for doc_id, path in corpus_images(manifest["image_dir"])}
+    paths = {}
+    for root in manifest["image_dir"]:
+        for name in os.listdir(root):
+            p = Path(root) / name
+            if p.suffix.lower() in IMAGE_EXTS:
+                paths.setdefault(p.stem, str(p))
 
     total, dim = manifest["vectors"], manifest["dim"]
     output_dir.mkdir(parents=True)
