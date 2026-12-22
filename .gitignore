@@ -41,11 +41,9 @@ local_docs/
 # Historical model smoke tests remain local.
 /test_colpali.py
 
-# Local research code and demonstration application.
+# Local research code. The scripts already in Git stay tracked; add a new one with git add -f.
 /table_retrieval/experiments/*
-!/table_retrieval/experiments/stage1/
 !/table_retrieval/experiments/README.md
-!/table_retrieval/experiments/scripts/
 /table_retrieval/config.json
 # Test judgments require explicit publication approval and remain external.
 *INSTRUCTOR_ONLY*

@@ -3,7 +3,9 @@
 A part's release.json (for example figure_retrieval/release.json) lists each model folder, the
 files to download for it (big folders are split into parts, because GitHub allows at most 2 GiB
 per file) and the size and checksum of every file inside. A download is checked before it is put
-in place, and an existing folder is never replaced. Each part has a small assets.py that uses this:
+in place, and an existing folder is never replaced. table_retrieval, figure_retrieval and
+text_retrieval each have a small assets.py that uses this (router/assets.py has its own
+downloader and release.json format):
 
     python -m figure_retrieval.assets download
 """

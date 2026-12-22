@@ -9,7 +9,7 @@ safetensors==0.8.0
 tqdm==4.70.1
 beautifulsoup4==4.12.3
 
-# Existing scraping, figure and query-generation tools (not needed by table retrieval).
+# Scraping, figures, query generation, and the judge and answer models (not needed by table retrieval alone).
 torchvision==0.28.0
 pandas==2.3.3
 Pillow==12.3.0

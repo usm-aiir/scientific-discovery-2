@@ -3,7 +3,8 @@
 Use it to check a new machine's setup. It needs the models (see the root README) and one
 free GPU (the figure index alone takes about 25 GB), and takes about 10 minutes, mostly
 loading. Each stage frees its GPU memory before the next one loads. It is skipped by
-default; run it with:
+default. With several visible GPUs it uses GPUs 0 and 1, so pick one free GPU with
+CUDA_VISIBLE_DEVICES. Run it with:
 
     python -m pytest -m gpu
     CUDA_VISIBLE_DEVICES=1 python -m pytest -m gpu    # if someone else is using GPU 0
