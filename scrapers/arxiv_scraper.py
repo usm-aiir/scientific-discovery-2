@@ -530,18 +530,23 @@ def _build_reference_map(
     return references
 
 
-def parse_figure_references(soup: BeautifulSoup) -> dict:
+def parse_figure_references(
+    soup: BeautifulSoup, body_paragraphs: Optional[List[str]] = None
+) -> dict:
     # Same image-only filter (and same numbering) as parse_figures, so text
     # boxes / pseudo-code don't get a "Figure N" entry here either.
     figure_ids = [
         _figure_id(fig, seq_idx)
         for seq_idx, fig in enumerate(_top_level_image_figures(soup), start=1)
     ]
-    body_paragraphs = _body_paragraph_texts(soup)
+    if body_paragraphs is None:
+        body_paragraphs = _body_paragraph_texts(soup)
     return _build_reference_map(figure_ids, body_paragraphs, "Figure", r"fig(?:ure)?")
 
 
-def parse_table_references(soup: BeautifulSoup) -> dict:
+def parse_table_references(
+    soup: BeautifulSoup, body_paragraphs: Optional[List[str]] = None
+) -> dict:
     top_level_tables = [
         tbl
         for tbl in soup.find_all("figure", class_="ltx_table")
@@ -553,7 +558,8 @@ def parse_table_references(soup: BeautifulSoup) -> dict:
         match = re.search(r"\bTable\s+(\d+)", caption, re.IGNORECASE)
         table_ids.append(int(match.group(1)) if match else seq_idx)
 
-    body_paragraphs = _body_paragraph_texts(soup)
+    if body_paragraphs is None:
+        body_paragraphs = _body_paragraph_texts(soup)
     return _build_reference_map(table_ids, body_paragraphs, "Table", r"tab(?:le|\.)?")
 
 
@@ -682,7 +688,9 @@ def merge_incomplete_paragraphs(paragraphs: List[str]) -> List[str]:
     return merged
 
 
-def extract_paragraphs(soup: BeautifulSoup) -> List[str]:
+def extract_paragraphs(
+    soup: BeautifulSoup, body_paragraphs: Optional[List[str]] = None
+) -> List[str]:
     """
     Extract the text of every body paragraph (<p class="ltx_p">), in document order.
 
@@ -692,8 +700,9 @@ def extract_paragraphs(soup: BeautifulSoup) -> List[str]:
     Incomplete fragments -- see merge_incomplete_paragraphs -- are stitched
     back together.
     """
-    raw_paragraphs = _body_paragraph_texts(soup)
-    return merge_incomplete_paragraphs(raw_paragraphs)
+    if body_paragraphs is None:
+        body_paragraphs = _body_paragraph_texts(soup)
+    return merge_incomplete_paragraphs(body_paragraphs)
 
 
 # ---------------------------------------------------------------------------
@@ -837,12 +846,14 @@ def process_paper(
 
     # ------------------------------------------------------------------ parse
     title, abstract = parse_title_abstract(soup)
+    # Extract the paragraphs once for all three uses: this is the slow part.
+    body_paragraphs = _body_paragraph_texts(soup)
     figures = parse_figures(soup, paper_url)
-    figure_references = parse_figure_references(soup)
+    figure_references = parse_figure_references(soup, body_paragraphs)
     tables = parse_tables(soup)
-    table_references = parse_table_references(soup)
+    table_references = parse_table_references(soup, body_paragraphs)
     categories = parse_categories(full_id)
-    paragraphs = extract_paragraphs(soup)
+    paragraphs = extract_paragraphs(soup, body_paragraphs)
 
     # ------------------------------------------------------------------ HTML
     html_path = dirs["html"] / f"{full_id}.html"

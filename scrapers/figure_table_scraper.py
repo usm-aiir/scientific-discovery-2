@@ -276,7 +276,18 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
     return rows
 
 
-def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
+def _body_texts(soup: BeautifulSoup) -> List[str]:
+    """Return the text of every paragraph that is not in a figure or table."""
+    return [
+        extract_text_with_math(para)
+        for para in soup.find_all("p", class_="ltx_p")
+        if para.find_parent("figure") is None
+    ]
+
+
+def parse_figure_references(
+    soup: BeautifulSoup, body_texts: Optional[List[str]] = None
+) -> Dict[str, List[str]]:
     """Scan body paragraphs for mentions like 'Figure 3', 'Fig. 3', 'Fig 3a'.
 
     Returns
@@ -300,12 +311,8 @@ def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
     if not figure_numbers:
         return references
 
-    # Extract each paragraph once, not once per item: this is the slow part.
-    body_texts = [
-        " ".join(extract_text_with_math(para).split())
-        for para in soup.find_all("p", class_="ltx_p")
-        if para.find_parent("figure") is None
-    ]
+    if body_texts is None:
+        body_texts = _body_texts(soup)
     # Look for the word once per paragraph, not once per item: few paragraphs have it.
     has_label = re.compile(r"\bfig", re.IGNORECASE)
     body_texts = [t for t in dict.fromkeys(body_texts) if has_label.search(t)]
@@ -518,7 +525,9 @@ def _append_single_record(
     )
 
 
-def parse_table_references(soup: BeautifulSoup) -> Dict[int, List[str]]:
+def parse_table_references(
+    soup: BeautifulSoup, body_texts: Optional[List[str]] = None
+) -> Dict[int, List[str]]:
     """Scan body paragraphs for mentions like 'Table 3', 'Tab. 3', 'Tab 3a'.
 
     Returns
@@ -547,12 +556,8 @@ def parse_table_references(soup: BeautifulSoup) -> Dict[int, List[str]]:
     if not table_numbers:
         return references
 
-    # Extract each paragraph once, not once per item: this is the slow part.
-    body_texts = [
-        extract_text_and_footnotes(para)[0]
-        for para in soup.find_all("p", class_="ltx_p")
-        if para.find_parent("figure") is None
-    ]
+    if body_texts is None:
+        body_texts = _body_texts(soup)
     # Look for the word once per paragraph, not once per item: few paragraphs have it.
     has_label = re.compile(r"\bTab", re.IGNORECASE)
     body_texts = [t for t in dict.fromkeys(body_texts) if has_label.search(t)]
@@ -610,9 +615,11 @@ def process_paper(
     title, abstract = parse_title_abstract(soup)
     categories = parse_categories(full_id)
     figures = parse_figures(soup, paper_url)
-    fig_references = parse_figure_references(soup)
     tables = parse_tables(soup, full_id)
-    table_references = parse_table_references(soup)
+    # Extract the paragraphs once for both uses: this is the slow part.
+    body_texts = _body_texts(soup) if figures or tables else []
+    fig_references = parse_figure_references(soup, body_texts)
+    table_references = parse_table_references(soup, body_texts)
 
     # --------------------------------------------------- save figure images
     fig_dir = output_dir / "figures" / year / month / full_id
