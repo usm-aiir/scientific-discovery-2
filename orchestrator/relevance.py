@@ -1,11 +1,13 @@
 """Ask a vision-language model whether one retrieved item helps answer a question.
 
 The model sees the question and one table, figure or paragraph and must answer "yes" or
-"no". We don't let it write anything: we read how likely its next word is "yes" (p_yes).
+"no". We don't let it write anything: we read how likely its next word is "yes" rather than
+"no" (p_yes).
 Keeping that score means the cutoff can be changed later without running the model again.
 
-select_evidence.py uses this in the live system. The generator reuses render_item() so its
-model sees each item the same way.
+select_evidence.py uses this in the live system. The generator reuses render_item() with
+table_columns=True, so its model sees tables with full column headers; figures and paragraphs
+look the same to both.
 """
 
 import math
@@ -150,7 +152,7 @@ class RelevanceJudge:
         ], info
 
     def score(self, question, item):
-        """Probability that the item is relevant (p_yes), with input details."""
+        """A dict with p_yes, the probability of "yes" against "no", and details of the input."""
         import torch
 
         messages, info = self.messages(question, item)

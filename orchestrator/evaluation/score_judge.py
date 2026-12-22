@@ -72,7 +72,7 @@ def load_truth(judge_set):
         truth[qid] = {"graded": graded, "+other-paper": extended}
     if failed:
         raise SystemExit(
-            f"{failed} source searches in the judge set did not complete; rebuild it before scoring"
+            f"{failed} source searches in the judge set did not complete; rebuild it in a new folder before scoring"
         )
     return truth, types
 
@@ -118,7 +118,7 @@ def threshold_metrics(pairs, threshold):
 
 
 def load_scores(run):
-    """p_yes of every item by question. Items the judge failed on get -1, so they are never kept."""
+    """p_yes of every item by question. Items the judge failed on get -1, below any cutoff from 0 to 1."""
     scores = {}
     if (run / "scores.jsonl").exists():
         for line in (run / "scores.jsonl").open(encoding="utf-8"):
@@ -222,7 +222,7 @@ def print_metrics(metrics):
             r = m["at_recall_target"]
             if r:
                 print(
-                    f"  {'':>8} at recall >= {RECALL_TARGET}: threshold {r['threshold']:.4f}, "
+                    f"  {'':>8} at recall >= {RECALL_TARGET}: threshold {r['threshold']:.3g}, "
                     f"precision {r['precision']:.3f}, kept {r['kept']:.3f}"
                 )
         q = view_metrics["questions"]
