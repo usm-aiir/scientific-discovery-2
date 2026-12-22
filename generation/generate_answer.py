@@ -46,8 +46,6 @@ MAX_NEW_TOKENS = 800
 # GPU memory for the prompt, images and answer, next to the weights: an estimate.
 WORKING_GB = 8
 CITATION = re.compile(r"\bE(\d+)\b")
-# Ids count as citations only inside brackets: "the E5 model" names a model, not an item.
-BRACKETED = re.compile(r"\[[^\[\]]*\]")
 # Lines at the very end that hold only citations, such as "[E1] [E3]" or "[E1, E2]".
 CITATION_LIST_AT_END = re.compile(r"(\s*\[E\d+(?:,\s*E\d+)*\][\s,;]*)+$")
 
@@ -87,12 +85,9 @@ def build_messages(selected):
 
 
 def check_citations(text, selected):
-    """Return the ids the answer cites in brackets, sorted by number, and those that match no kept item."""
+    """Return the ids the answer cites, sorted by number, and those that match no kept item."""
     known = {item["citation_id"] for item in selected["evidence"]}
-    cited = sorted(
-        {f"E{n}" for part in BRACKETED.findall(text) for n in CITATION.findall(part)},
-        key=lambda c: int(c[1:]),
-    )
+    cited = sorted({f"E{n}" for n in CITATION.findall(text)}, key=lambda c: int(c[1:]))
     return cited, [c for c in cited if c not in known]
 
 
