@@ -274,7 +274,7 @@ def build_output_df(figures: list[dict]) -> pd.DataFrame:
     """
     df = pd.DataFrame(figures)
 
-    df.rename(
+    df = df.rename(
         columns={
             "paper_id": "Paper ID",
             "figure_id": "Figure ID",
@@ -286,8 +286,7 @@ def build_output_df(figures: list[dict]) -> pd.DataFrame:
             "reference_text": "Reference in Text",
             "title": "Paper Title",
             "abstract": "Paper Abstract",
-        },
-        inplace=True,
+        }
     )
 
     # Add empty query columns for later annotation
