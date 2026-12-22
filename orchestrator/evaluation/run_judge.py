@@ -1,11 +1,11 @@
-"""Run one judge model on every item of a judge set and save its scores.
+r"""Run one judge model on every item of a judge set and save its scores.
 
 The score of an item is p_yes: how likely the model thinks the item helps answer the
 question. score_judge.py then compares these scores with the labels. Running again with the
 same --output continues where it stopped, and --reuse copies scores from an earlier run of
 the same model and prompt.
 
-    python -m orchestrator.evaluation.run_judge --judge-set <folder> --model <model folder> \\
+    python -m orchestrator.evaluation.run_judge --judge-set <folder> --model <model folder> \
         --output <run folder> [--device cuda:0] [--limit 5] [--reuse <earlier run> ...]
 """
 

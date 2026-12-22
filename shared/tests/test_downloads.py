@@ -14,7 +14,7 @@ from shared.downloads import download_release, pack_release, safe_name
 
 @pytest.fixture
 def release(tmp_path):
-    """A tiny model folder packed like the real releases; returns (release.json, folder of release files)."""
+    """Pack a tiny model folder like the real releases; returns (release.json, folder of release files)."""
     source = tmp_path / "trained"
     (source / "tokenizer").mkdir(parents=True)
     (source / "config.json").write_text('{"layers": 2}')

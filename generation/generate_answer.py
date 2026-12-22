@@ -82,7 +82,7 @@ def build_messages(selected):
 
 
 def check_citations(text, selected):
-    """The ids the answer cites in brackets, sorted by number, and those that match no kept item."""
+    """Return the ids the answer cites in brackets, sorted by number, and those that match no kept item."""
     known = {item["citation_id"] for item in selected["evidence"]}
     cited = sorted(
         {f"E{n}" for part in BRACKETED.findall(text) for n in CITATION.findall(part)},
@@ -92,7 +92,7 @@ def check_citations(text, selected):
 
 
 def answer_tokens(processor, tokens):
-    """The tokens after Gemma's last thought block, if it wrote one even with thinking off."""
+    """Return the tokens after Gemma's last thought block, if it wrote one even with thinking off."""
     end = processor.tokenizer.convert_tokens_to_ids("<channel|>")
     ids = tokens.tolist()
     if (
@@ -122,7 +122,7 @@ class AnswerWriter:
         self.input_device = self.model.get_input_embeddings().weight.device
 
     def answer(self, selected):
-        """The answer text, the ids it cites, and any ids that match no kept item."""
+        """Return the answer text, the ids it cites, and any ids that match no kept item."""
         import torch
 
         messages = build_messages(selected)

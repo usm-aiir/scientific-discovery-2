@@ -1,4 +1,4 @@
-"""Compare judge runs with the labels: how many relevant items each keeps, and how many wrong ones.
+r"""Compare judge runs with the labels: how many relevant items each keeps, and how many wrong ones.
 
 A run folder holds scores.jsonl from run_judge.py or selected.jsonl from
 select_evidence.py --input. An item is relevant if its grade is 1 or 2. Two views:
@@ -10,7 +10,7 @@ For each source type it reports precision, recall and the share of items kept at
 cutoffs, including the cutoff that keeps 95% of relevant items, and for each question
 whether a relevant item was kept when there was one. It writes metrics.json in each run folder.
 
-    python -m orchestrator.evaluation.score_judge --judge-set <folder> --runs <run folder> [...] \\
+    python -m orchestrator.evaluation.score_judge --judge-set <folder> --runs <run folder> [...] \
         [--keep-threshold 2.78e-06]
 """
 
@@ -90,7 +90,7 @@ def average_precision(pairs):
 
 
 def at_recall(pairs, target=RECALL_TARGET):
-    """The highest cutoff that keeps `target` of the relevant items, and its precision."""
+    """Find the highest cutoff that keeps `target` of the relevant items, and its precision."""
     positives = sum(label for _, label in pairs)
     if not positives:
         return None

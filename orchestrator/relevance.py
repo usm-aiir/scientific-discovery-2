@@ -27,7 +27,7 @@ YES, NO = ("yes", "Yes", "YES"), ("no", "No", "NO")
 
 
 def render_item(item, table_columns=False):
-    """The item as text for the model, and whether it was cut.
+    """Return the item as text for the model, and whether it was cut.
 
     With table_columns, a table that has "columns" is shown with the full header of each column
     instead of its raw header rows, and "|" inside cells becomes "/" so cells cannot run together.
@@ -152,7 +152,7 @@ class RelevanceJudge:
         ], info
 
     def score(self, question, item):
-        """A dict with p_yes, the probability of "yes" against "no", and details of the input."""
+        """Return a dict with p_yes, the probability of "yes" against "no", and details of the input."""
         import torch
 
         messages, info = self.messages(question, item)

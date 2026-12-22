@@ -45,8 +45,22 @@ def safe_name(name):
 def pack_release(folders, output, repository, tag):
     """Pack model folders into release files under output, and write release.json and SHA256SUMS.
 
-    folders: {key: (source folder, folder the download goes to, archive name)}. Upload every file in
-    output except release.json to the GitHub release, then copy release.json into the part's folder.
+    Upload every file in output except release.json to the GitHub release, then copy
+    release.json into the part's folder.
+
+    Parameters
+    ----------
+    folders : dict
+        {key: (source folder, folder the download goes to, archive name)}.
+    output : str or Path
+        New folder for the release files.
+    repository, tag : str
+        The GitHub repository and release tag, saved in release.json.
+
+    Returns
+    -------
+    dict
+        The contents of release.json.
     """
     output = Path(output)
     output.mkdir(parents=True, exist_ok=False)
@@ -111,7 +125,7 @@ def pack_release(folders, output, repository, tag):
 
 
 def matches(root, model):
-    """True if the folder holds exactly the released files, False if it is missing, else an error."""
+    """Return True if the folder holds exactly the released files, False if it is missing, else an error."""
     folder = root / model["directory"]
     if not folder.exists():
         return False
