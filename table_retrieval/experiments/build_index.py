@@ -34,25 +34,24 @@ def prepare_text_inputs(corpus, tokenizer, max_length):
     ids = sorted(check_id(uid) for uid in corpus)
     encoded, clipped = [], []
 
-    # Leave room for the special tokens added by the tokenizer.
-    budget = max_length - tokenizer.num_special_tokens_to_add(pair=False)
+    special = tokenizer.num_special_tokens_to_add(pair=False)
 
-    for uid in tqdm(ids, desc="Preparing shared table text"):
-        text = table_text(corpus[uid])
-
-        # Count the tokens before shortening the text.
-        token_ids = tokenizer(text, add_special_tokens=False, truncation=False)[
-            "input_ids"
-        ]
-        if len(token_ids) > budget:
-            clipped.append({"table_id": uid, "original_tokens": len(token_ids)})
-
-        # Prepare the model input, shortening tables that exceed the limit.
-        encoded.append(
-            tokenizer(
-                text, add_special_tokens=True, truncation=True, max_length=max_length
-            )["input_ids"]
-        )
+    # The tokenizer works on many texts in parallel, so hand it 1,000 at a time.
+    for start in tqdm(
+        range(0, len(ids), 1000), desc="Preparing shared table text (thousands)"
+    ):
+        uids = ids[start : start + 1000]
+        texts = [table_text(corpus[uid]) for uid in uids]
+        for uid, text, tokens in zip(uids, texts, tokenizer(texts)["input_ids"]):
+            # Shorten tables that exceed the limit, and record their full length.
+            if len(tokens) > max_length:
+                clipped.append(
+                    {"table_id": uid, "original_tokens": len(tokens) - special}
+                )
+                tokens = tokenizer(text, truncation=True, max_length=max_length)[
+                    "input_ids"
+                ]
+            encoded.append(tokens)
 
     return ids, encoded, clipped
 
