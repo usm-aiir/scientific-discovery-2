@@ -24,12 +24,9 @@ CHUNK = 1024 * 1024
 
 
 def file_sha256(path):
-    """SHA-256 checksum of a file, read in chunks (hashlib.file_digest needs Python 3.11)."""
-    digest = hashlib.sha256()
+    """SHA-256 checksum of a file, read in chunks."""
     with open(path, "rb") as stream:
-        for block in iter(lambda: stream.read(CHUNK), b""):
-            digest.update(block)
-    return digest.hexdigest()
+        return hashlib.file_digest(stream, "sha256").hexdigest()
 
 
 def file_info(path):
