@@ -15,7 +15,8 @@ import re
 
 import numpy as np
 
-from table_retrieval.data import check_id, digest, load_corpus, load_json
+from shared.downloads import file_sha256
+from table_retrieval.data import check_id, load_corpus, load_json
 
 
 def table_text(table):
@@ -167,9 +168,9 @@ def load_search_index(output, device):
 
     manifest = load_json(output / "prepared.json")
     metadata = load_json(output / "index.json")
-    if metadata["prepared_sha256"] != digest(output / "prepared.json"):
+    if metadata["prepared_sha256"] != file_sha256(output / "prepared.json"):
         raise ValueError("Index and prepared manifest differ")
-    if digest(output / "table_ids.json") != manifest["ids_sha256"]:
+    if file_sha256(output / "table_ids.json") != manifest["ids_sha256"]:
         raise ValueError("Prepared table IDs changed")
     ids = load_json(output / "table_ids.json")
     vectors = np.load(output / "embeddings.npy", mmap_mode="r", allow_pickle=False)
@@ -245,7 +246,7 @@ def load_search_corpus(index):
             )
     if (
         metadata.get("corpus_sha256")
-        and digest(corpus_path) != metadata["corpus_sha256"]
+        and file_sha256(corpus_path) != metadata["corpus_sha256"]
     ):
         raise ValueError(f"Corpus changed since indexing: {corpus_path}")
     return load_corpus(corpus_path)

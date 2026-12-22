@@ -17,7 +17,8 @@ from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
-from router.routing.data import file_hash, write_json
+from router.routing.data import write_json
+from shared.downloads import file_sha256
 from . import reformulate
 from .llm import DEFAULT_MODEL_DIR as DEFAULT_MODEL, ChatModel
 
@@ -81,7 +82,7 @@ def main(argv=None):
 
     rows = load_questions(args.split, args.sets, args.limit)
     chat = ChatModel(args.model, args.device)
-    hashes = {qset: file_hash(question_file(args.split, qset)) for qset in args.sets}
+    hashes = {qset: file_sha256(question_file(args.split, qset)) for qset in args.sets}
     if args.resume:
         if protocol["question_sha256"] != hashes:
             parser.error("The question files changed since this run started")

@@ -22,13 +22,13 @@ from .data import (
     TARGET_COVERAGE,
     check_test_coverage,
     evaluation_coverage,
-    file_hash,
     load_records,
     routing_metrics,
     select_route,
     validate_cutoff,
     write_json,
 )
+from shared.downloads import file_sha256
 
 
 def cutoff_metrics(records, predictions, cutoff):
@@ -82,9 +82,9 @@ def main(argv=None):
         coverage, manifest_hash = evaluation_coverage(data_file, args.split)
         if args.split == "Test":
             check_test_coverage(data_file, args.allow_partial_test)
-        data_hash = file_hash(data_file)
+        data_hash = file_sha256(data_file)
         records = load_records(data_file, args.split)
-        if file_hash(data_file) != data_hash:
+        if file_sha256(data_file) != data_hash:
             raise ValueError("Evaluation data changed while loading")
         checkpoint = (args.checkpoint or router_model.latest_checkpoint()).resolve()
         router_model.checkpoint_file_task(checkpoint)
@@ -95,7 +95,7 @@ def main(argv=None):
     metrics, predictions = router_model.evaluate(
         model, tokenizer, records, args.batch_size, device
     )
-    if file_hash(data_file) != data_hash:
+    if file_sha256(data_file) != data_hash:
         raise ValueError("Evaluation data changed during inference; results refused")
     if args.choose_cutoff:
         print(f"{'cutoff':>7s} {'coverage':>9s} {'sources':>8s}")
@@ -127,7 +127,10 @@ def main(argv=None):
         metrics.update(cutoff=args.cutoff, loss=top_route["loss"], top_route=top_route)
         for prediction, route in zip(predictions, routes):
             prediction["selected_route"] = route
-    if manifest_hash and file_hash(data_file.parent / "manifest.json") != manifest_hash:
+    if (
+        manifest_hash
+        and file_sha256(data_file.parent / "manifest.json") != manifest_hash
+    ):
         raise ValueError(
             "Evaluation manifest changed during inference; results refused"
         )
@@ -140,7 +143,7 @@ def main(argv=None):
     output.mkdir(parents=True, exist_ok=False)
     settings = {
         "checkpoint": str(checkpoint),
-        "checkpoint_config_sha256": file_hash(checkpoint / "config.json"),
+        "checkpoint_config_sha256": file_sha256(checkpoint / "config.json"),
         "data_file": str(data_file),
         "data_sha256": data_hash,
         "manifest_sha256": manifest_hash,

@@ -8,7 +8,8 @@ from collections import defaultdict
 import logging
 from pathlib import Path
 
-from table_retrieval.data import Candidate, digest, load_json, resolve_device
+from shared.downloads import file_sha256
+from table_retrieval.data import Candidate, load_json, resolve_device
 
 # tables/index.py (numpy, torch) is imported inside the functions, so importing this
 # module, for example for fuse(), does not load those libraries.
@@ -96,7 +97,7 @@ class RetrievalPipeline:
         manifest = load_json(manifest_path)
         provenance = {
             "index": str(index),
-            "index_manifest_sha256": digest(manifest_path),
+            "index_manifest_sha256": file_sha256(manifest_path),
             "corpus_sha256": manifest.get("corpus_sha256"),
             "retrieval_device": device,
         }

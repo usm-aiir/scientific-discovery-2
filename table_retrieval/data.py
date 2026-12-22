@@ -6,7 +6,6 @@ from collections import defaultdict
 from dataclasses import dataclass, asdict
 from typing import Optional
 import math
-import hashlib
 import json
 import re
 from pathlib import Path
@@ -79,15 +78,6 @@ def normalize_table_id(uid):
         return uid
     paper, table, subtable = match.groups()
     return f"{paper}_{table}" + (f"_{subtable}" if subtable is not None else "")
-
-
-# Computes a SHA-256 hash used to verify that files have not changed.
-def digest(path):
-    result = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for block in iter(lambda: stream.read(1024 * 1024), b""):
-            result.update(block)
-    return result.hexdigest()
 
 
 def write_json(path, value):

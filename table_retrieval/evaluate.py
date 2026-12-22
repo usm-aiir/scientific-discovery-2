@@ -13,12 +13,12 @@ from pathlib import Path
 from table_retrieval.data import (
     DEFAULT_DATA_DIR,
     RESULTS_DIR,
-    digest,
     load_json,
     load_queries,
     table_split_paths,
     write_json,
 )
+from shared.downloads import file_sha256
 from table_retrieval.metrics import load_qrels, table_scores_per_question
 
 CUTOFF = 5
@@ -42,7 +42,7 @@ def latest_run(results_dir=RESULTS_DIR):
 def find_split(protocol, data_dir):
     for split in ("val", "test"):
         if (
-            digest(table_split_paths(data_dir, split)["queries"])
+            file_sha256(table_split_paths(data_dir, split)["queries"])
             == protocol["sha256"]["input"]
         ):
             return split
@@ -99,9 +99,11 @@ def evaluate(run_dir, data_dir=DEFAULT_DATA_DIR):
         "split": split,
         "questions": len(records),
         "tables": table_scores_per_question(records, CUTOFF),
-        "labels_sha256": {name: digest(paths[name]) for name in ("queries", "qrels")},
-        "corpus_sha256": digest(data_dir / "Corpus.json"),
-        "predictions_sha256": digest(run_dir / "predictions.jsonl"),
+        "labels_sha256": {
+            name: file_sha256(paths[name]) for name in ("queries", "qrels")
+        },
+        "corpus_sha256": file_sha256(data_dir / "Corpus.json"),
+        "predictions_sha256": file_sha256(run_dir / "predictions.jsonl"),
     }
     write_json(output, metrics)
     return output, metrics

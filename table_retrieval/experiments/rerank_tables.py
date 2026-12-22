@@ -7,7 +7,8 @@ import argparse
 import json
 from pathlib import Path
 
-from table_retrieval.data import check_id, digest, load_json, load_queries, read_run, write_json, write_run
+from shared.downloads import file_sha256
+from table_retrieval.data import check_id, load_json, load_queries, read_run, write_json, write_run
 from table_retrieval.metrics import score_run
 from table_retrieval.tables.index import load_search_corpus
 from table_retrieval.tables.reranker import CANDIDATE_COUNT, TableReranker
@@ -25,15 +26,15 @@ def run(rankings, queries, qrels, output, *, device='auto'):
     # Check that the questions and relevance labels match the original experiment.
     # File fingerprints (hashes) detect changes in file contents.
     experiment = load_json(source / 'experiment.json')
-    if (experiment['queries_sha256'] != digest(queries) or
-            experiment['qrels_sha256'] != digest(qrels)):
+    if (experiment['queries_sha256'] != file_sha256(queries) or
+            experiment['qrels_sha256'] != file_sha256(qrels)):
         raise ValueError('Queries or judgments differ from the saved Stage 1 run.')
     if experiment['model'] != 'fusion' or experiment['k'] < CANDIDATE_COUNT:
         raise ValueError('Supply an original fusion run saved with --k 10 or greater.')
 
     # Check that the saved index settings still match the original experiment.
     index = Path(experiment['index'])
-    prepared_hash = digest(index / 'prepared.json')
+    prepared_hash = file_sha256(index / 'prepared.json')
     if (experiment['prepared_sha256'] != prepared_hash or
             load_json(index / 'index.json')['prepared_sha256'] != prepared_hash):
         raise ValueError('Stage 1 index manifest changed.')
@@ -61,9 +62,9 @@ def run(rankings, queries, qrels, output, *, device='auto'):
     provenance = {
         'split': experiment['split'], 'model': 'fusion_reranked', 'k': 5,
         'index': str(index), 'prepared_sha256': prepared_hash,
-        'queries_sha256': digest(queries), 'qrels_sha256': digest(qrels),
-        'rankings_source': str(source), 'source_run_sha256': digest(source_run),
-        'source_experiment_sha256': digest(source / 'experiment.json'),
+        'queries_sha256': file_sha256(queries), 'qrels_sha256': file_sha256(qrels),
+        'rankings_source': str(source), 'source_run_sha256': file_sha256(source_run),
+        'source_experiment_sha256': file_sha256(source / 'experiment.json'),
         'table_reranker': reranker.provenance, 'device': reranker.device,
     }
     write_json(output / 'experiment.json', provenance)

@@ -23,13 +23,18 @@ PART_SIZE = 1900 * 1024**2  # under GitHub's 2 GiB limit per file
 CHUNK = 1024 * 1024
 
 
-def file_info(path):
-    """Size and SHA-256 checksum of a file, read in chunks."""
+def file_sha256(path):
+    """SHA-256 checksum of a file, read in chunks (hashlib.file_digest needs Python 3.11)."""
     digest = hashlib.sha256()
     with open(path, "rb") as stream:
         for block in iter(lambda: stream.read(CHUNK), b""):
             digest.update(block)
-    return {"size_bytes": Path(path).stat().st_size, "sha256": digest.hexdigest()}
+    return digest.hexdigest()
+
+
+def file_info(path):
+    """Size and SHA-256 checksum of a file."""
+    return {"size_bytes": Path(path).stat().st_size, "sha256": file_sha256(path)}
 
 
 def safe_name(name):

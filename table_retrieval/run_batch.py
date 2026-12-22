@@ -14,12 +14,12 @@ from time import perf_counter
 
 from table_retrieval.data import (
     RESULTS_DIR,
-    digest,
     load_json,
     load_queries,
     write_json,
     write_predictions,
 )
+from shared.downloads import file_sha256
 from table_retrieval.search import TableSearcher, load_config
 
 SETTINGS = Path(__file__).with_name("settings.json")
@@ -48,12 +48,15 @@ def predictions(engine, queries, config):
 # Loads the models once and saves a new batch without reading relevance labels.
 def run(input_path, *, config_path=SETTINGS, output=None, device=None):
     input_path, config_path = Path(input_path).resolve(), Path(config_path).resolve()
-    hashes = {"input": digest(input_path), "settings": digest(config_path)}
+    hashes = {"input": file_sha256(input_path), "settings": file_sha256(config_path)}
     queries = load_queries(input_path)
     config = load_config(config_path)
     if device is not None:
         config["device"] = device
-    if hashes != {"input": digest(input_path), "settings": digest(config_path)}:
+    if hashes != {
+        "input": file_sha256(input_path),
+        "settings": file_sha256(config_path),
+    }:
         raise ValueError("Questions or settings changed while loading")
     output = (
         Path(output)
@@ -90,7 +93,10 @@ def run(input_path, *, config_path=SETTINGS, output=None, device=None):
         count, failed = write_predictions(
             output / "predictions.jsonl", predictions(engine, queries, config)
         )
-        if hashes != {"input": digest(input_path), "settings": digest(config_path)}:
+        if hashes != {
+            "input": file_sha256(input_path),
+            "settings": file_sha256(config_path),
+        }:
             raise ValueError("Questions or settings changed during retrieval")
         summary.update(
             status="completed_with_errors" if failed else "completed",

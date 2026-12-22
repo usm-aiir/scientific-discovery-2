@@ -9,7 +9,8 @@ import argparse
 import json
 from pathlib import Path
 
-from table_retrieval.data import (DEFAULT_DATA_DIR, RESULTS_DIR, check_id, digest, load_json, load_queries,
+from shared.downloads import file_sha256
+from table_retrieval.data import (DEFAULT_DATA_DIR, RESULTS_DIR, check_id, load_json, load_queries,
                                   read_run, resolve_device, table_split_paths, write_json, write_run)
 from table_retrieval.metrics import score_run
 from table_retrieval.tables.search import fuse
@@ -102,15 +103,15 @@ def run(index, split='val', *, qrels=None, queries=None, output=None,
     # Record the experiment settings and file fingerprints (hashes).
     # These help identify the exact inputs used for this evaluation.
     provenance = {
-        'split': split, 'queries_sha256': digest(queries_path),
-        'qrels_sha256': digest(qrels), 'model': model, 'k': k,
+        'split': split, 'queries_sha256': file_sha256(queries_path),
+        'qrels_sha256': file_sha256(qrels), 'model': model, 'k': k,
         'rankings_source': str(source.resolve()),
     }
 
     if rankings is None:
         # Before searching, check that the index settings have not changed.
         index = Path(index).resolve()
-        manifest_hash = digest(index / 'prepared.json')
+        manifest_hash = file_sha256(index / 'prepared.json')
         if load_json(index / 'index.json')['prepared_sha256'] != manifest_hash:
             raise ValueError('Index manifest changed.')
         if k > load_json(index / 'prepared.json')['candidate_depth']:
@@ -124,7 +125,7 @@ def run(index, split='val', *, qrels=None, queries=None, output=None,
         missing = [name for name in RUNS[model] if not (source / f'{name}.run').is_file()]
         if missing:
             raise FileNotFoundError(f'Missing saved runs: {", ".join(missing)}')
-        provenance['run_sha256'] = {name: digest(source / f'{name}.run') for name in RUNS[model]}
+        provenance['run_sha256'] = {name: file_sha256(source / f'{name}.run') for name in RUNS[model]}
 
     output.mkdir(parents=True, exist_ok=True)
 

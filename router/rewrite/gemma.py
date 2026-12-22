@@ -11,7 +11,8 @@ import json
 import re
 from pathlib import Path
 
-from router.routing.data import file_hash, write_json
+from router.routing.data import write_json
+from shared.downloads import file_sha256
 
 MODEL_ID = "google/gemma-4-E4B-it"
 REVISION = "4ecc2ba63bcac23ba4a767fc87025b1450f84c9c"
@@ -58,7 +59,7 @@ def download(path=DEFAULT_PATH):
         {
             "model": MODEL_ID,
             "revision": REVISION,
-            "weights_sha256": file_hash(path / "model.safetensors"),
+            "weights_sha256": file_sha256(path / "model.safetensors"),
         },
     )
     print(f"Downloaded {MODEL_ID}@{REVISION[:12]} to {path} (no GPU used)")

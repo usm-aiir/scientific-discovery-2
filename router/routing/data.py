@@ -5,9 +5,10 @@ A question can have several acceptable routes. select_route() turns the model's 
 probabilities into the sources to search, using the cutoff in router/settings.json.
 """
 
-import hashlib
 import json
 from pathlib import Path
+
+from shared.downloads import file_sha256
 
 ROUTING_TASK = "reviewed_routing"
 MODALITIES = ["table", "figure", "text"]
@@ -57,15 +58,6 @@ def select_route(route_probabilities, cutoff=None):
         max(sources, key=sources.get)
     ]
     return chosen, sources
-
-
-def file_hash(path):
-    """Make a fingerprint we can use to check whether a file has changed."""
-    digest = hashlib.sha256()
-    with Path(path).open("rb") as stream:
-        for chunk in iter(lambda: stream.read(1024 * 1024), b""):
-            digest.update(chunk)
-    return digest.hexdigest()
 
 
 def write_json(path, value):
@@ -142,14 +134,14 @@ def evaluation_coverage(path, split):
     manifest_path = path.parent / "manifest.json"
     if not manifest_path.is_file():
         return None, None
-    digest = file_hash(manifest_path)
+    digest = file_sha256(manifest_path)
     manifest = json.loads(manifest_path.read_text())
     info = manifest.get("splits", {}).get(split)
     if not info or info.get("file") != path.name:
         return None, None
-    if manifest.get("output_sha256", {}).get(path.name) != file_hash(path):
+    if manifest.get("output_sha256", {}).get(path.name) != file_sha256(path):
         raise ValueError("Evaluation file differs from its manifest")
-    if file_hash(manifest_path) != digest:
+    if file_sha256(manifest_path) != digest:
         raise ValueError("Evaluation manifest changed while loading")
     return {
         key: info[key]

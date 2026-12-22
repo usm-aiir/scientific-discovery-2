@@ -12,7 +12,8 @@ from pathlib import Path
 import numpy as np
 from tqdm.auto import tqdm
 
-from table_retrieval.data import (DEFAULT_DATA_DIR, RESULTS_DIR, check_id, digest, load_corpus, load_json,
+from shared.downloads import file_sha256
+from table_retrieval.data import (DEFAULT_DATA_DIR, RESULTS_DIR, check_id, load_corpus, load_json,
                                   resolve_device, write_json)
 from table_retrieval.tables.index import BM25, table_text
 
@@ -74,9 +75,9 @@ def prepare_tables(corpus_path, output, model, revision, max_length):
         'table_count': len(ids), 'truncated_tables': len(clipped),
         'candidate_depth': 100, 'top_k': 10, 'rrf_constant': 60, 'rrf_weights': [1, 1],
         'bm25_k1': 1.2, 'bm25_b': 0.75,
-        'corpus': str(corpus_path), 'corpus_sha256': digest(corpus_path),
-        'inputs_sha256': digest(output / 'table_inputs.json'),
-        'ids_sha256': digest(output / 'table_ids.json'),
+        'corpus': str(corpus_path), 'corpus_sha256': file_sha256(corpus_path),
+        'inputs_sha256': file_sha256(output / 'table_inputs.json'),
+        'ids_sha256': file_sha256(output / 'table_ids.json'),
         'pooling': 'L2-normalized CLS; no query instruction', 'finetuned': False,
     }
 
@@ -106,10 +107,10 @@ def index_lexical(index):
 
     # Check that the corpus and prepared files have not changed.
     manifest = load_json(index / 'prepared.json')
-    if digest(manifest['corpus']) != manifest['corpus_sha256']:
+    if file_sha256(manifest['corpus']) != manifest['corpus_sha256']:
         raise ValueError('Corpus changed since preparation')
     for filename, key in [('table_ids.json', 'ids_sha256'), ('table_inputs.json', 'inputs_sha256')]:
-        if digest(index / filename) != manifest[key]:
+        if file_sha256(index / filename) != manifest[key]:
             raise ValueError(f'Prepared {filename} changed')
 
     corpus = load_corpus(manifest['corpus'])
@@ -146,7 +147,7 @@ def index_bge(index, device, batch_size):
     # Stop if files from an earlier or unfinished BGE index already exist.
     if (index / 'index.json').exists() or (index / 'embeddings.npy').exists():
         raise ValueError('Index already exists or is partial; choose a new output directory')
-    if digest(index / 'table_inputs.json') != manifest['inputs_sha256']:
+    if file_sha256(index / 'table_inputs.json') != manifest['inputs_sha256']:
         raise ValueError('Prepared table inputs changed')
 
     sequences = load_json(index / 'table_inputs.json')
@@ -167,7 +168,7 @@ def index_bge(index, device, batch_size):
     # Finish writing the vectors before recording the completed index details.
     embeddings.flush()
     write_json(index / 'index.json', {
-        'prepared_sha256': digest(index / 'prepared.json'),
+        'prepared_sha256': file_sha256(index / 'prepared.json'),
         'dimension': model.config.hidden_size,
         'table_count': len(sequences),
         'precision': 'fp16' if device.startswith('cuda') else 'fp32',

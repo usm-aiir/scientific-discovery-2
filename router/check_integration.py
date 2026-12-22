@@ -20,7 +20,8 @@ from time import perf_counter
 
 from .contract import validate_package
 from .labels import QUESTION_SETS, SET_SOURCES, load_labels, question_file, score
-from .routing.data import file_hash, write_json
+from .routing.data import write_json
+from shared.downloads import file_sha256
 from .search import DEFAULT_CONFIG, RoutedSearch, load_config
 
 RESULTS = Path(__file__).resolve().parent / "results"
@@ -136,9 +137,9 @@ def main(argv=None):
             "split": "Val",
             "count_per_set": args.count,
             "config": config,
-            "config_sha256": file_hash(args.config),
+            "config_sha256": file_sha256(args.config),
             "question_sha256": {
-                q: file_hash(question_file("Val", q)) for q in QUESTION_SETS
+                q: file_sha256(question_file("Val", q)) for q in QUESTION_SETS
             },
             "selection": "first N questions of each revised Val set, in file order, before any model runs",
             "passes_when": "every package is valid and every searched source completed "

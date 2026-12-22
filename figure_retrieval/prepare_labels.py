@@ -10,10 +10,12 @@ records file checksums in manifest.json, and never overwrites a folder.
 """
 
 import argparse
-import hashlib
 import json
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
+
+from shared.downloads import file_sha256
 
 SCIDIS = Path("/mnt/netstore1_home/behrooz.mansouri/SciDis")
 SPLITS = ("Train", "Val", "Test")
@@ -36,14 +38,6 @@ MODALITIES = {
         },
     ),
 }
-
-
-def sha256(path):
-    digest = hashlib.sha256()
-    with open(path, "rb") as f:
-        for block in iter(lambda: f.read(1 << 20), b""):
-            digest.update(block)
-    return digest.hexdigest()
 
 
 def read_qrels(path):
@@ -95,18 +89,16 @@ def convert_split(split, modality, queries_dir, qrels_dir, output_dir):
     output_path.write_text(
         "".join("\t".join(row) + "\n" for row in rows), encoding="utf-8"
     )
-    grades = {}
-    for *_, grade in rows:
-        grades[grade] = grades.get(grade, 0) + 1
+    grades = Counter(grade for *_, grade in rows)
     print(
         f"{split}: {len(query_ids)} questions, {len(rows)} labels, grades {dict(sorted(grades.items()))}"
     )
     return {
-        "queries": {"path": str(query_path), "sha256": sha256(query_path)},
-        "source_qrels": {"path": str(qrels_path), "sha256": sha256(qrels_path)},
+        "queries": {"path": str(query_path), "sha256": file_sha256(query_path)},
+        "source_qrels": {"path": str(qrels_path), "sha256": file_sha256(qrels_path)},
         "qrels": {
             "path": output_path.name,
-            "sha256": sha256(output_path),
+            "sha256": file_sha256(output_path),
             "questions": len(query_ids),
             "labels": len(rows),
             "grades": grades,

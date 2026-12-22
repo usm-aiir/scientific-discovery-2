@@ -24,10 +24,10 @@ from .data import (
     ROUTING_TASK,
     collate_reviewed,
     describe_records,
-    file_hash,
     load_records,
     write_json,
 )
+from shared.downloads import file_sha256
 
 MODEL_NAME = "answerdotai/ModernBERT-base"
 REVISION = "8949b909ec900327062f0ebf497f51aef5e6f0c8"
@@ -81,7 +81,7 @@ def main(argv=None):
             ).resolve(),
             "Val": (args.val_file or router_model.DATA_DIR / "Val.json").resolve(),
         }
-        hashes = {split: file_hash(path) for split, path in files.items()}
+        hashes = {split: file_sha256(path) for split, path in files.items()}
         training = load_records(files["Train"], "Train")
         validation = load_records(files["Val"], "Val")
         if {r["router_id"] for r in training} & {r["router_id"] for r in validation}:
@@ -92,7 +92,7 @@ def main(argv=None):
             raise ValueError(
                 "Train and Val contain overlapping questions; preserve original splits"
             )
-        if hashes != {split: file_hash(path) for split, path in files.items()}:
+        if hashes != {split: file_sha256(path) for split, path in files.items()}:
             raise ValueError("Data changed while loading")
     except (ValueError, OSError, KeyError) as error:
         parser.error(str(error))
@@ -176,7 +176,7 @@ def main(argv=None):
             args.accumulation_steps,
             device,
         )
-        if hashes != {split: file_hash(path) for split, path in files.items()}:
+        if hashes != {split: file_sha256(path) for split, path in files.items()}:
             raise ValueError("Input data changed during training; checkpoint refused")
         metrics, outputs = router_model.evaluate(
             model, tokenizer, validation, args.batch_size, device

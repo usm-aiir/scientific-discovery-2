@@ -30,7 +30,8 @@ from time import perf_counter
 import numpy as np
 
 from router.labels import METRICS, SET_SOURCES, item_id, load_labels, score
-from router.routing.data import file_hash, write_json
+from router.routing.data import write_json
+from shared.downloads import file_sha256
 from .fusion import anchored_weights, rrf
 from .reformulate import source_queries
 
@@ -310,7 +311,7 @@ def main(argv=None):
             "metrics": METRICS,
             "success_rule": SUCCESS_RULE,
             "labels": {
-                k: {"path": str(p), "sha256": file_hash(p)}
+                k: {"path": str(p), "sha256": file_sha256(p)}
                 for k, p in label_files.items()
             },
             "config": {

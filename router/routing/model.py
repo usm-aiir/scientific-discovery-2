@@ -16,12 +16,12 @@ from .data import (
     ROUTE_LABELS,
     checkpoint_task,
     configure_classifier,
-    file_hash,
     routing_metrics,
     select_route,
     target_mask,
     validate_cutoff,
 )
+from shared.downloads import file_sha256
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA_DIR = ROOT / "data"
@@ -267,7 +267,7 @@ class ModernBERTRouter:
         self.cutoff = validate_cutoff(cutoff)
         self.provenance = {
             "checkpoint": str(checkpoint),
-            "config_sha256": file_hash(Path(checkpoint) / "config.json"),
+            "config_sha256": file_sha256(Path(checkpoint) / "config.json"),
             "max_length": self.model.config.router_max_length,
             "model_input_fields": ["query"],
             "device": str(self.device),

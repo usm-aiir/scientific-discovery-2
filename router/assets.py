@@ -18,7 +18,8 @@ from urllib.error import HTTPError
 from urllib.parse import quote
 from urllib.request import urlopen
 
-from router.routing.data import checkpoint_task, file_hash, write_json
+from router.routing.data import checkpoint_task, write_json
+from shared.downloads import file_info
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = Path(__file__).with_name("release.json")
@@ -33,11 +34,6 @@ MODEL_FILES = (
     "tokenizer_config.json",
     "training.json",
 )
-
-
-def file_info(path):
-    """Record the size and checksum without loading the file into memory."""
-    return {"size_bytes": path.stat().st_size, "sha256": file_hash(path)}
 
 
 def relative_path(name):
