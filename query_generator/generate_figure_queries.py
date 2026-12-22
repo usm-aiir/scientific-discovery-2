@@ -23,9 +23,9 @@ Pipeline
                              that is answerable by looking at the figure.
      Agent 2 ("Reviewer") -- checks the query; either ACCEPTs it or REJECTs
                              it with concrete feedback for Agent 1 to revise.
-   Up to MAX_ROUNDS attempts per figure. Figures that are still rejected after
+   Up to --max_rounds attempts per figure. Figures that are still rejected after
    all rounds are skipped and the next candidate is tried.
-5. Stop once TARGET accepted queries have been collected (or the candidate
+5. Stop once --target accepted queries have been collected (or the candidate
    pool runs out).
 6. Write paper_id, figure_id, sub_id, and query to a TSV incrementally so
    the script is safely resumable if interrupted.
@@ -265,8 +265,7 @@ def attach_image_paths(df: pd.DataFrame, figures_dir: str) -> pd.DataFrame:
 
 def primary_category(categories_str: str) -> str:
     """Return the first arXiv category listed, or 'unknown' if none."""
-    categories_str = (categories_str or "").strip()
-    return categories_str.split()[0] if categories_str else "unknown"
+    return (categories_str or "").split(";")[0].strip() or "unknown"
 
 
 def caption_len_bucket(caption: str, sub_caption: str) -> str:
@@ -650,7 +649,8 @@ def run_agent1(
     If feedback is provided (whether from a rejection or a parse failure on
     the previous attempt), it is included in the prompt so Agent 1 can revise.
 
-    Returns the query string, or None if the model response could not be parsed.
+    Returns the query string, or None if the response could not be parsed or the
+    query is empty or a placeholder.
     """
     from PIL import Image as PILImage
 
@@ -694,7 +694,10 @@ def run_agent1(
         )
         return None
 
-    query = re.sub(r"(?i)\b(fig(ure)?\.?\s*[0-9a-z]+)\b", "", query)
+    # Remove figure numbers such as "Figure 3", "Fig. 2b" or "Figure S1(a)".
+    query = re.sub(
+        r"(?i)\bfig(?:ure)?s?\.?\s*[a-z]?\d+[a-z]?\b(?:\s?\([a-z]\))?", "", query
+    )
     query = re.sub(r"\s+", " ", query).strip()
     return query or None
 
@@ -704,7 +707,7 @@ def run_agent2(chat: GemmaChat, row: pd.Series, query: str) -> tuple[str, str]:
     Agent 2 (Reviewer): accept or reject a proposed query.
 
     Returns a tuple of (verdict, feedback) where verdict is "ACCEPT" or "REJECT"
-    and feedback is an empty string on acceptance or a revision note on rejection.
+    and feedback is the reviewer's note, used for the next draft on rejection.
     """
     context = figure_context_block(row)
     user_msg = (
@@ -746,8 +749,8 @@ def generate_query_for_figure(
         if query is None:
             log.info("  attempt %d: Agent 1 produced no parseable query.", attempt)
             feedback = (
-                "Your previous response was not valid JSON with a 'query' field. "
-                "Return only the JSON object."
+                "Your previous response was not valid JSON with a filled-in 'query' field. "
+                "Return only the JSON object, with a real query and no <placeholders>."
             )
             continue
         verdict, feedback = run_agent2(chat, row, query)
@@ -776,7 +779,7 @@ def load_already_done(output_tsv: str) -> set[str]:
             done = set(existing["paper_id"].tolist())
         except Exception as exc:
             log.warning(
-                "Could not read existing output %s: %s — starting fresh.",
+                "Could not read existing output %s: %s — ignoring it for resume; new rows are still appended.",
                 output_tsv,
                 exc,
             )
@@ -936,7 +939,7 @@ def main() -> None:
 
             if query is None:
                 n_skipped += 1
-                log.info("  -> SKIPPED after %d rounds.", args.max_rounds)
+                log.info("  -> SKIPPED (no accepted query).")
                 continue
 
             clean_query = re.sub(r"\s+", " ", query).strip().replace("\t", " ")
@@ -950,7 +953,7 @@ def main() -> None:
     if n_accepted < args.target:
         log.warning(
             "Candidate pool exhausted: only reached %d / %d accepted queries. "
-            "Increase --pool_multiplier or relax filters if you need more.",
+            "Increase --pool_multiplier or --max_rounds if you need more.",
             n_accepted,
             args.target,
         )

@@ -5,7 +5,7 @@ Scientific Discovery
 Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 
 Samples up to 200 figures from a scraped arXiv month, stratified by
-subject category, and writes the result to a TSV ready for query generation.
+subject category, and writes the result to a TSV with blank query columns, for writing queries by hand.
 
 Strategy
 --------
@@ -34,6 +34,7 @@ Example
 import argparse
 import logging
 import random
+from pathlib import Path
 
 import pandas as pd
 
@@ -85,14 +86,15 @@ def parse_args() -> argparse.Namespace:
         default="arxiv_data",
         help="Root directory of scraper output (default: arxiv_data)",
     )
-    args, _ = parser.parse_known_args()
-    default_output = f"{args.year}{args.month}_sampled_figures.tsv"
     parser.add_argument(
         "--output_tsv",
-        default=default_output,
         help="Output file path (default: <year><month>_sampled_figures.tsv)",
     )
-    return parser.parse_args()
+    args = parser.parse_args()
+    args.output_tsv = (
+        args.output_tsv or f"{args.year}{args.month}_sampled_figures.tsv"
+    )
+    return args
 
 
 # ---------------------------------------------------------------------------
@@ -105,9 +107,15 @@ def load_data(data_dir: str, year: str, month: str) -> pd.DataFrame:
     Load captions, references, and metadata for the given year/month,
     merge them into a single DataFrame, and return it.
     """
-    captions = pd.read_csv(f"{data_dir}/captions/{year}_{month}.tsv", sep="\t")
-    references = pd.read_csv(f"{data_dir}/references/ref_{year}_{month}.tsv", sep="\t")
-    metadata = pd.read_csv(f"{data_dir}/figure_metadata_{year}_{month}.tsv", sep="\t")
+    # Read everything as text: as a number, paper id 2410.00010 would become 2410.0001.
+    captions, references, metadata = (
+        pd.read_csv(f"{data_dir}/{name}.tsv", sep="\t", dtype=str)
+        for name in (
+            f"captions/{year}_{month}",
+            f"references/ref_{year}_{month}",
+            f"figure_metadata_{year}_{month}",
+        )
+    )
 
     # One metadata row per paper
     metadata = metadata.drop_duplicates(subset="paper_id")
@@ -173,7 +181,8 @@ def _first_category(categories_str) -> str:
 def _figure_dict(row: pd.Series, sampling_category: str = "") -> dict:
     """Build a figure record dict from a DataFrame row."""
     paper_url = row["url"]
-    html_id = str(row.get("html_id", "") or "").strip()
+    html_id = row.get("html_id")
+    html_id = "" if pd.isna(html_id) else str(html_id).strip()
     figure_url = f"{paper_url}#{html_id}" if html_id else paper_url
 
     # Use caption if non-empty; fall back to sub_caption.
@@ -245,7 +254,7 @@ def sample_figures(merged: pd.DataFrame) -> list[dict]:
     if needed > 0:
         remaining = [
             _figure_dict(row, sampling_category=_first_category(row["categories"]))
-            for _, row in merged.iterrows()
+            for _, row in merged.drop_duplicates(["paper_id", "figure_id"]).iterrows()
             if (row["paper_id"], row["figure_id"]) not in seen
         ]
         log.info(
@@ -320,6 +329,7 @@ def main() -> None:
     figures = sample_figures(merged)
     df = build_output_df(figures)
 
+    Path(args.output_tsv).parent.mkdir(parents=True, exist_ok=True)
     df.to_csv(args.output_tsv, sep="\t", index=False)
     log.info("Saved %d figures to %s.", len(df), args.output_tsv)
 

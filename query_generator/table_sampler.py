@@ -51,7 +51,7 @@ OUTPUT_TSV = Path("sampled_tables.tsv")
 SAMPLE_SIZE = 200
 RANDOM_SEED = 42
 
-# Separator used to join multiple in-text reference sentences for one table.
+# Separator used to join multiple in-text reference paragraphs for one table.
 REFERENCE_SEPARATOR = " | "
 
 # Base URL used to construct paper and table URLs from paper_id / html_id.
@@ -262,6 +262,9 @@ def build_category_index(merged_df: pd.DataFrame) -> Dict[str, List[str]]:
     # Deduplicate within each bucket (preserve first-seen order).
     index = {k: list(dict.fromkeys(v)) for k, v in index.items()}
 
+    if not index:
+        raise ValueError("Category index is empty -- nothing to sample.")
+
     sizes = [len(v) for v in index.values()]
     log.info(
         "Category index: %d categories | pool sizes min=%d, max=%d, total_unique=%d.",
@@ -294,9 +297,6 @@ def _allocate_slots(
     categories = list(category_index.keys())
     sizes = [len(category_index[c]) for c in categories]
     grand_total = sum(sizes)
-
-    if grand_total == 0:
-        raise ValueError("Category index is empty -- nothing to sample.")
 
     raw = [total * s / grand_total for s in sizes]
     floored = [max(1, math.floor(r)) for r in raw]
@@ -383,7 +383,7 @@ def stratified_sample(
     n_phase1 = len(selected)
     log.info(
         "Phase 1: drew from %d categories -> %d unique tables "
-        "(target %d; %d cross-category duplicates removed).",
+        "(target %d; %d short, from tables in several categories or the allocation).",
         len(allocation),
         n_phase1,
         sample_size,
@@ -402,7 +402,7 @@ def stratified_sample(
         )
         selected.update(remaining[:gap])
 
-    result = list(selected)[:sample_size]
+    result = sorted(selected)[:sample_size]
     log.info("Final sample: %d unique tables.", len(result))
     return result
 
@@ -463,9 +463,12 @@ def build_output(
 
     for col in OUTPUT_COLUMNS:
         if col not in subset.columns:
-            log.warning(
-                "Column '%s' missing from merged data; filling with empty string.", col
-            )
+            # The query columns are always blank here; people fill them in later.
+            if not col.lower().startswith("query"):
+                log.warning(
+                    "Column '%s' missing from merged data; filling with empty string.",
+                    col,
+                )
             subset[col] = ""
 
     return subset[OUTPUT_COLUMNS].reset_index(drop=True)
