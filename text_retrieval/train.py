@@ -26,14 +26,9 @@ from sentence_transformers import (
     SentenceTransformerTrainingArguments,
 )
 
-try:  # sentence-transformers 5.4 and later
-    from sentence_transformers.sentence_transformer import losses
-    from sentence_transformers.sentence_transformer.evaluation import SentenceEvaluator
-    from sentence_transformers.sentence_transformer.training_args import BatchSamplers
-except ImportError:  # versions 3 to 5.3
-    from sentence_transformers import losses
-    from sentence_transformers.evaluation import SentenceEvaluator
-    from sentence_transformers.training_args import BatchSamplers
+from sentence_transformers.sentence_transformer import losses
+from sentence_transformers.sentence_transformer.evaluation import SentenceEvaluator
+from sentence_transformers.sentence_transformer.training_args import BatchSamplers
 
 
 def prepare_training_samples(
@@ -154,8 +149,8 @@ class PoolNDCGEvaluator(SentenceEvaluator):
 
     @torch.no_grad()
     def __call__(self, model, output_path=None, epoch=-1, steps=-1):
-        encode_query = getattr(model, "encode_query", model.encode)
-        encode_docs = getattr(model, "encode_document", model.encode)
+        encode_query = model.encode_query
+        encode_docs = model.encode_document
         q = encode_query(
             self.qtexts,
             batch_size=self.batch_size,

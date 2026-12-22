@@ -139,8 +139,8 @@ def full_rank(model_path, label, ids, texts, queries, args, device):
     if device == "cuda":
         model.half()
         precision = "fp16"
-    encode_query = getattr(model, "encode_query", model.encode)
-    encode_docs = getattr(model, "encode_document", model.encode)
+    encode_query = model.encode_query
+    encode_docs = model.encode_document
 
     folder = cache_folder(
         args.cache_dir, label, f"{args.task}_len{args.max_seq_length}", precision

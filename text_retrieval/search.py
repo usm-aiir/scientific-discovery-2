@@ -67,7 +67,7 @@ class TextSearcher:
         self.model.max_seq_length = max_seq_length
         if self.device.type == "cuda":
             self.model.half()
-        self.encode_query = getattr(self.model, "encode_query", self.model.encode)
+        self.encode_query = self.model.encode_query
 
         # paper id -> its month's paragraphs folder, to read a paragraph's text and title only when it is returned
         self.paper_dirs = {}
