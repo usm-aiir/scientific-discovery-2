@@ -78,7 +78,7 @@ def corpus_images(image_dirs):
     """
     if isinstance(image_dirs, (str, Path)):
         image_dirs = [image_dirs]
-    items, seen, repeated = [], set(), 0
+    items, total = {}, 0
     for folder in map(Path, image_dirs):
         if not folder.is_dir():
             raise FileNotFoundError(f"Image directory not found: {folder}")
@@ -88,15 +88,13 @@ def corpus_images(image_dirs):
             if p.suffix.lower() in IMAGE_EXTS and p.is_file()
         ]
         print(f"  {len(found)} images under {folder}")
+        total += len(found)
         for path in found:
-            if path.stem in seen:
-                repeated += 1
-                continue
-            seen.add(path.stem)
-            items.append((path.stem, path))
+            items.setdefault(path.stem, path)
+    repeated = total - len(items)
     if repeated:
         print(f"[WARN] {repeated} image ids appear twice; kept the first file of each.")
-    return items
+    return list(items.items())
 
 
 # ---------------------------------------------------------------------------

@@ -11,6 +11,7 @@ records file checksums in manifest.json, and never overwrites a folder.
 
 import argparse
 import json
+import shutil
 from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
@@ -137,9 +138,7 @@ def main():
             for split in SPLITS
         }
     except Exception:
-        for path in output_dir.iterdir():
-            path.unlink()
-        output_dir.rmdir()
+        shutil.rmtree(output_dir)
         raise
     manifest = {
         "created_utc": datetime.now(timezone.utc).isoformat(),
