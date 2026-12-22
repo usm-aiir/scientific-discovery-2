@@ -44,9 +44,9 @@ def labeled_papers(judge_set):
 
 
 def load_truth(judge_set):
-    """Relevant (1) or not (0) for each scored item, in both views, and each question's type."""
+    """Relevant (1) or not (0) for each scored item, in both views."""
     papers = labeled_papers(judge_set)
-    truth, types, failed = {}, {}, 0
+    truth, failed = {}, 0
     for line in (judge_set / "packages.jsonl").open(encoding="utf-8"):
         record = json.loads(line)
         failed += sum(
@@ -54,7 +54,6 @@ def load_truth(judge_set):
             for result in record["package"]["modalities"].values()
         )
         qid, qtype = record["query_id"], record["question_type"]
-        types[qid] = qtype
         graded = {
             key: int(grade >= 1)
             for key, grade in record["grades"].items()
@@ -74,7 +73,7 @@ def load_truth(judge_set):
         raise SystemExit(
             f"{failed} source searches in the judge set did not complete; rebuild it in a new folder before scoring"
         )
-    return truth, types
+    return truth
 
 
 def average_precision(pairs):
@@ -140,7 +139,7 @@ def load_scores(run):
     return scores
 
 
-def score_run(run, truth, types, thresholds=THRESHOLDS):
+def score_run(run, truth, thresholds=THRESHOLDS):
     scores = load_scores(run)
     metrics = {
         "run": str(run),
@@ -248,9 +247,9 @@ def main(argv=None):
     thresholds = THRESHOLDS + (
         (args.keep_threshold,) if args.keep_threshold is not None else ()
     )
-    truth, types = load_truth(args.judge_set)
+    truth = load_truth(args.judge_set)
     for run in args.runs:
-        metrics = score_run(run, truth, types, thresholds)
+        metrics = score_run(run, truth, thresholds)
         (run / "metrics.json").write_text(json.dumps(metrics, indent=2))
         print_metrics(metrics)
 
