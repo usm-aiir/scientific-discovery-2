@@ -26,9 +26,9 @@ in order, then the rejected ones.
    that 95% of the relevant items are kept. The generator can ignore a weak item, but it
    can't use one we dropped.
 
-The model, GPU and cutoff are in `settings.json`. The model needs one 48 GB GPU and takes
-about a third of a second per item. The first run downloads it from Hugging Face (23 GB) into
-`HF_HOME` (see the root README's Setup); later runs reuse it.
+The model, GPU and cutoff are in `settings.json`; that GPU is used for a single question. The
+model needs one 48 GB GPU and takes about a third of a second per item. The first run downloads it
+from Hugging Face (23 GB) into `HF_HOME` (see the root README's Setup); later runs reuse it.
 
 ## What's in the folder
 
@@ -42,7 +42,8 @@ about a third of a second per item. The first run downloads it from Hugging Face
 
 ## Common tasks
 
-**Judge saved search results**, one per line (for example, a whole question set):
+**Judge saved search results**, one per line (for example, a whole question set). This uses all
+GPUs with enough free memory; `--device cuda:0` picks one:
 
 ```sh
 python -m orchestrator.select_evidence --input packages.jsonl --output selected.jsonl
