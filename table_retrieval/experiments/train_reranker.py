@@ -20,7 +20,6 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
-from shared.devices import GB, pick_devices
 from table_retrieval.data import check_id, write_json
 from table_retrieval.tables.reranker import (
     CANDIDATE_COUNT,
@@ -119,12 +118,10 @@ def search_split(pipeline, queries, depth):
 def rerank_split(args, model, queries, fusion, corpus):
     """Reorder each question's fusion Top-10 with a reranker, on --device or all free GPUs."""
     ids = [check_id(q["query_id"]) for q in queries]
-    # The reranker needs about 6 GB: its weights and one batch of long tables.
-    devices = pick_devices(None if args.device == "auto" else [args.device], 6 * GB)
-    rankings = rank_all(
+    _, rankings = rank_all(
         [(q["query"], fusion[qid]) for q, qid in zip(queries, ids)],
         corpus,
-        devices,
+        args.device,
         model=model,
         batch_size=args.eval_batch_size,
     )

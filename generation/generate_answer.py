@@ -43,7 +43,7 @@ MODEL, REVISION = (
     "0c351dd01ed87e9c1b53cbc748cba10e6187ff3b",
 )
 MAX_NEW_TOKENS = 800
-# GPU memory for the prompt, images and answer, next to the weights.
+# GPU memory for the prompt, images and answer, next to the weights: an estimate.
 WORKING_GB = 8
 CITATION = re.compile(r"\bE(\d+)\b")
 # Ids count as citations only inside brackets: "the E5 model" names a model, not an item.
@@ -208,7 +208,7 @@ def main(argv=None):
         devices = args.device
     else:
         devices = pick_devices(args.device, model_memory(model, WORKING_GB))
-    answers = map_on_devices(
+    _, answers = map_on_devices(
         partial(AnswerWriter, model), AnswerWriter.answer, questions, devices
     )
     args.output.parent.mkdir(parents=True, exist_ok=True)

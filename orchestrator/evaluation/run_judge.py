@@ -136,9 +136,12 @@ def main(argv=None):
             work.append((record["query"], new))
 
     start, n_items = time.time(), 0
-    judged = map_on_devices(
+    used, judged = map_on_devices(
         partial(RelevanceJudge, args.model), _score_items, work, devices
     )
+    if used != devices:
+        protocol["device"] = " ".join(used)
+        (args.output / "protocol.json").write_text(json.dumps(protocol, indent=2))
     with out_file.open("a", encoding="utf-8") as out:
         for n, ((query_id, qtype, scores), new) in enumerate(zip(todo, judged), 1):
             scores.update(new)

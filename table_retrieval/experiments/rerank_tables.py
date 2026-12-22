@@ -8,7 +8,6 @@ import argparse
 import json
 from pathlib import Path
 
-from shared.devices import GB, pick_devices
 from shared.downloads import file_sha256
 from table_retrieval.data import (
     check_id,
@@ -28,7 +27,7 @@ from table_retrieval.tables.reranker import (
 )
 
 
-def run(rankings, queries, qrels, output, *, device=None):
+def run(rankings, queries, qrels, output, *, device="auto"):
     """Rerank saved fusion results and evaluate them against the original results."""
     source, output = Path(rankings).resolve(), Path(output).resolve()
     queries, qrels = Path(queries).resolve(), Path(qrels).resolve()
@@ -78,12 +77,10 @@ def run(rankings, queries, qrels, output, *, device=None):
     ):
         raise ValueError("A saved candidate is missing from the indexed corpus.")
 
-    # The reranker needs about 6 GB: its weights and one batch of long tables.
-    devices = pick_devices(device, 6 * GB)
-    rankings = rank_all(
+    devices, rankings = rank_all(
         [(query["query"], hits[qid]) for query, qid in zip(query_data, query_ids)],
         corpus,
-        devices,
+        device,
     )
     output.mkdir(parents=True)
 

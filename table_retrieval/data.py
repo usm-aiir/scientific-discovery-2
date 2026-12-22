@@ -11,6 +11,8 @@ import json
 import re
 from pathlib import Path
 
+from shared.devices import GB, pick_devices
+
 # Behrooz's table dataset (corpus, questions and labels). The default for evaluate.py and
 # the experiments, except train_reranker.py, which uses the revised questions and labels.
 DEFAULT_DATA_DIR = Path(
@@ -93,6 +95,12 @@ def write_json(path, value):
     with temporary.open("x") as stream:
         stream.write(json.dumps(value, indent=2) + "\n")
     temporary.replace(path)
+
+
+def pick_table_devices(device, needed_gb):
+    """Return the devices of a shared run: "auto" (or None) means all GPUs with needed_gb free."""
+    requested = None if device in (None, "auto", ["auto"]) else device
+    return pick_devices(requested, needed_gb * GB)
 
 
 def load_corpus(path):

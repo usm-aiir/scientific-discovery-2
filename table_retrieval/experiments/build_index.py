@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from tqdm.auto import tqdm
 
-from shared.devices import GB, map_on_devices, pick_devices
+from shared.devices import map_on_devices
 from shared.downloads import file_sha256
 from table_retrieval.data import (
     DEFAULT_DATA_DIR,
@@ -22,6 +22,7 @@ from table_retrieval.data import (
     check_id,
     load_corpus,
     load_json,
+    pick_table_devices,
     write_json,
 )
 from table_retrieval.tables.index import BM25, table_text
@@ -221,7 +222,7 @@ def index_bge(index, devices, batch_size):
     blocks = [
         sequences[start : start + size] for start in range(0, len(sequences), size)
     ]
-    vectors = map_on_devices(
+    _, vectors = map_on_devices(
         partial(_load_encoder, index),
         partial(_encode_batches, batch_size),
         blocks,
@@ -264,7 +265,7 @@ def build(
     revision="5617a9f61b028005a4858fdac845db406aefb181",
     max_length=2048,
     batch_size=2,
-    device=None,
+    device="auto",
     data_dir=DEFAULT_DATA_DIR,
 ):
     """Build the BM25 and BGE indexes used by validation, test, and live search."""
@@ -274,8 +275,8 @@ def build(
         raise ValueError("Require max_length 4..8192 and a positive batch_size.")
     corpus = Path(corpus) if corpus is not None else Path(data_dir) / "Corpus.json"
     corpus, output = corpus.resolve(), Path(output).resolve()
-    # BGE-M3 needs about 4 GB: its weights and one batch.
-    devices = pick_devices(device, 4 * GB)
+    # BGE-M3 with room to spare: measured, 1.1 GB plus 0.27 per table in a batch.
+    devices = pick_table_devices(device, 3 + batch_size / 2)
     if not corpus.is_file():
         raise FileNotFoundError(f"External table corpus not found: {corpus}")
 
@@ -310,12 +311,11 @@ def main(argv=None):
     args = parser.parse_args(argv)
 
     try:
-        device = None if args.device == ["auto"] else args.device
         print(
             build(
                 args.corpus,
                 args.output,
-                device=device,
+                device=args.device,
                 batch_size=args.batch_size,
                 data_dir=args.data_dir,
             )

@@ -8,7 +8,7 @@ from functools import partial
 from pathlib import Path
 
 from shared.devices import map_on_devices
-from table_retrieval.data import resolve_device
+from table_retrieval.data import pick_table_devices, resolve_device
 from .index import table_text
 
 
@@ -20,6 +20,11 @@ BASE_MODEL = "BAAI/bge-reranker-v2-m3"
 BASE_REVISION = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
 CANDIDATE_COUNT = 10
 MAX_LENGTH = 2048
+
+
+def reranker_gb(batch_size=2):
+    """GPU memory one reranker needs, with room to spare: measured, 2.1 GB plus 0.53 per table."""
+    return 4 + batch_size
 
 
 def reranker_settings(model, batch_size=2):
@@ -98,7 +103,7 @@ def _rank(reranker, work):
     return reranker.rank(*work)
 
 
-def rank_all(questions, corpus, devices, *, model=DEFAULT_MODEL, batch_size=2):
+def rank_all(questions, corpus, device="auto", *, model=DEFAULT_MODEL, batch_size=2):
     """
     Rerank the candidates of many questions, sharing the questions between devices.
 
@@ -108,15 +113,16 @@ def rank_all(questions, corpus, devices, *, model=DEFAULT_MODEL, batch_size=2):
         (query, hits) pairs, as for TableReranker.rank.
     corpus : dict
         {table ID: table}.
-    devices : list of str
-        From shared.devices.pick_devices.
+    device : str or list of str, optional
+        The devices to use; "auto" uses all GPUs with enough free memory.
     model, batch_size : optional
         As for TableReranker.
 
     Returns
     -------
-    iterator of list
-        What TableReranker.rank returns, in the order of the questions.
+    tuple
+        The devices used, and an iterator over what TableReranker.rank returns, in the order of
+        the questions.
     """
     # Send each question only its own candidate tables.
     work = [
@@ -127,5 +133,6 @@ def rank_all(questions, corpus, devices, *, model=DEFAULT_MODEL, batch_size=2):
         )
         for query, hits in questions
     ]
+    devices = pick_table_devices(device, reranker_gb(batch_size))
     load = partial(TableReranker, model=model, batch_size=batch_size)
     return map_on_devices(load, _rank, work, devices)

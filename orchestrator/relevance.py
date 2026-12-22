@@ -24,6 +24,7 @@ PROMPT = (
 MAX_ITEM_CHARS = 8000  # about 1% of tables are longer and get cut
 MAX_IMAGE_SIDE = 1024
 # GPU memory for one item, next to the weights: a long table has a word score for every token.
+# An estimate with room to spare, not a measurement.
 WORKING_GB = 12
 YES, NO = ("yes", "Yes", "YES"), ("no", "No", "NO")
 

@@ -18,7 +18,12 @@ from pathlib import Path
 
 from router.contract import validate_package
 
-from shared.devices import map_on_devices, model_memory, pick_devices
+from shared.devices import (
+    map_on_devices,
+    model_memory,
+    out_of_memory,
+    pick_devices,
+)
 from shared.downloads import hf_model
 
 from .relevance import WORKING_GB, RelevanceJudge
@@ -58,11 +63,12 @@ def load_judge_settings(path=JUDGE_SETTINGS):
     }
 
 
-def select_evidence(package, judge, keep_threshold):
+def select_evidence(package, judge, keep_threshold, *, stop_if_full=False):
     """Score every item in the package and return the kept ones with citation ids.
 
     Items the judge fails on are listed in judge_errors and not kept. If nothing is kept,
-    the status is no_relevant_evidence.
+    the status is no_relevant_evidence. With stop_if_full, running out of GPU memory is
+    raised instead: in a shared run it can depend on the GPU, and so would the evidence.
     """
     validate_package(package)
     scored, rejected, errors = [], [], []
@@ -76,6 +82,8 @@ def select_evidence(package, judge, keep_threshold):
             try:
                 p_yes = judge.score(package["query"], item)["p_yes"]
             except Exception as error:
+                if stop_if_full and out_of_memory(error):
+                    raise
                 errors.append({**entry, "error": f"{type(error).__name__}: {error}"})
                 continue
             if p_yes >= keep_threshold:
@@ -104,8 +112,13 @@ def select_evidence(package, judge, keep_threshold):
     }
 
 
-def _select(keep_threshold, judge, package):
-    return select_evidence(package.get("package", package), judge, keep_threshold)
+def _select(keep_threshold, stop_if_full, judge, package):
+    return select_evidence(
+        package.get("package", package),
+        judge,
+        keep_threshold,
+        stop_if_full=stop_if_full,
+    )
 
 
 def main(argv=None):
@@ -145,20 +158,22 @@ def main(argv=None):
             )
         ]
     else:
-        packages = (
+        packages = [
             json.loads(line)
             for line in args.input.open(encoding="utf-8")
             if line.strip()
-        )
+        ]
     model = hf_model(settings["model"], settings["revision"])
     requested = args.device
     if requested is None and args.query:
         requested = [settings["device"]]
-    results = map_on_devices(
+    devices = pick_devices(requested, model_memory(model, WORKING_GB))
+    shared = min(len(devices), len(packages)) > 1
+    _, results = map_on_devices(
         partial(RelevanceJudge, model),
-        partial(_select, settings["keep_threshold"]),
+        partial(_select, settings["keep_threshold"], shared),
         packages,
-        pick_devices(requested, model_memory(model, WORKING_GB)),
+        devices,
     )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)

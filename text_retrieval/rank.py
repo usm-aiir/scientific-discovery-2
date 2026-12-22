@@ -41,13 +41,13 @@ def model_label(model_dir):
     return f"{model_dir}@{stamp}"
 
 
-def load_encoder(model_path, max_seq_length, device):
-    """Load a Sentence-BERT model, in fp16 on a GPU."""
+def load_encoder(model_path, max_seq_length, precision, device):
+    """Load a Sentence-BERT model in fp16 or fp32."""
     from sentence_transformers import SentenceTransformer
 
     model = SentenceTransformer(model_path, device=device)
     model.max_seq_length = max_seq_length
-    if device != "cpu":
+    if precision == "fp16":
         model.half()
     return model
 
@@ -110,9 +110,10 @@ def encode_corpus_chunked(load, texts, ids, folder, chunk_size, batch_size, devi
     ]
     if todo:
         print(f"Encoding {len(todo)} of {n_chunks} chunks on {', '.join(devices)}")
-        for f in map_on_devices(
+        _, saved = map_on_devices(
             load, partial(_encode_chunk, batch_size), todo, devices
-        ):
+        )
+        for f in saved:
             print(f"Saved {f.name}")
     return files
 
@@ -156,10 +157,11 @@ def full_rank(model_path, label, ids, texts, queries, args, device):
         {qid: [(doc_id, score), ...]} best first.
     """
     precision = "fp16" if device == "cuda" else "fp32"
-    # Sentence-BERT needs about 4 GB: its weights and one batch.
-    devices = pick_devices(None, 4 * GB) if device == "cuda" else [device]
+    # An estimate with room to spare: 4 GB for the usual batch of 128.
+    needed = (2 + args.encode_batch_size / 64) * GB
+    devices = pick_devices(None, needed) if device == "cuda" else [device]
     device = devices[0]
-    load = partial(load_encoder, model_path, args.max_seq_length)
+    load = partial(load_encoder, model_path, args.max_seq_length, precision)
     model = load(device)
 
     folder = cache_folder(
@@ -167,7 +169,7 @@ def full_rank(model_path, label, ids, texts, queries, args, device):
     )
     print(f"Encoding the full corpus ({len(ids):,} items) -> {folder}")
     chunk_files = encode_corpus_chunked(
-        load if len(devices) > 1 else lambda _: model,
+        load if len(devices) > 1 else {device: model}.get,
         texts,
         ids,
         folder,

@@ -130,3 +130,21 @@ def test_tables_are_shown_to_the_models_with_full_column_headers():
 def test_the_live_settings_file_is_valid():
     settings = load_judge_settings()
     assert 0 <= settings["keep_threshold"] <= 1 and settings["revision"]
+
+
+def test_a_full_gpu_is_a_judge_error_alone_and_stops_a_shared_run(package):
+    full = RuntimeError("CUDA out of memory")
+    judge = FakeJudge(
+        {
+            ("table", "2503.1_1"): full,
+            ("table", "2503.1_2"): ValueError("bad table"),
+            ("text", "2503.1_7"): 0.9,
+        }
+    )
+    selected = select_evidence(package, judge, keep_threshold=0.2)
+    assert [e["item_id"] for e in selected["judge_errors"]] == ["2503.1_1", "2503.1_2"]
+    with pytest.raises(RuntimeError, match="out of memory"):
+        select_evidence(package, judge, keep_threshold=0.2, stop_if_full=True)
+    judge.scores["table", "2503.1_1"] = 0.5  # other errors never stop a run
+    shared = select_evidence(package, judge, keep_threshold=0.2, stop_if_full=True)
+    assert [e["item_id"] for e in shared["judge_errors"]] == ["2503.1_2"]

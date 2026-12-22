@@ -7,8 +7,11 @@ import math
 
 import pytest
 
+from shared.devices import GB
+from table_retrieval import data
 from table_retrieval.metrics import table_scores_per_question
 from table_retrieval.search import load_config
+from table_retrieval.tables import reranker
 from table_retrieval.tables.headers import (
     column_headers,
     load_table_sources,
@@ -71,3 +74,21 @@ def test_the_paper_page_is_found_from_the_table_id(tmp_path):
 def test_the_settings_file_is_valid():
     config = load_config()
     assert config["stage1_rerank"] is True and 1 <= config["table_top_k"] <= 10
+
+
+@pytest.mark.parametrize("device", ["auto", ["auto"], None])
+def test_shared_table_runs_use_all_free_gpus_by_default(monkeypatch, device):
+    asked = []
+    monkeypatch.setattr(
+        data, "pick_devices", lambda *a: asked.append(a) or ["cuda:0", "cuda:1"]
+    )
+    monkeypatch.setattr(
+        reranker, "map_on_devices", lambda load, run, work, on: (on[:1], iter(work))
+    )
+    used, _ = reranker.rank_all([("q", [("t1", 1.0)])], {"t1": {}}, device)
+    assert used == ["cuda:0"]  # the devices of the run, not those asked for
+    reranker.rank_all([("q", [])], {}, "cuda:1", batch_size=8)
+    (default, small), (named, large) = asked
+    assert default is None and named == "cuda:1"
+    # Measured at 2,048 tokens: 2.1 GB of weights plus 0.53 GB per table in a batch.
+    assert small >= (2.1 + 2 * 0.53) * GB and large >= (2.1 + 8 * 0.53) * GB
