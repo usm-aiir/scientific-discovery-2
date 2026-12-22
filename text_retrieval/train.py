@@ -25,11 +25,11 @@ from sentence_transformers import (
     SentenceTransformerTrainingArguments,
 )
 
-try:  # sentence-transformers 6 and later
+try:  # sentence-transformers 5.4 and later
     from sentence_transformers.sentence_transformer import losses
     from sentence_transformers.sentence_transformer.evaluation import SentenceEvaluator
     from sentence_transformers.sentence_transformer.training_args import BatchSamplers
-except ImportError:  # versions 3 to 5
+except ImportError:  # versions 3 to 5.3
     from sentence_transformers import losses
     from sentence_transformers.evaluation import SentenceEvaluator
     from sentence_transformers.training_args import BatchSamplers
