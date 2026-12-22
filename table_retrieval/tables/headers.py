@@ -3,8 +3,8 @@
 The corpus stores a table as plain rows, which loses merged header cells: "nuScenes" spanning
 "1% | 10% | 25%" ends up over only one column. When the paper's HTML is available,
 column_headers() matches the table to exactly one HTML table and reads the full header of every
-column. The router adds these headers to each table it returns, so the judge and the generator
-see which header each number belongs to. Without the HTML, tables are used as they are.
+column. The router adds these headers to each table it returns, so the generator
+sees which header each number belongs to. Without the HTML, tables are used as they are.
 """
 
 from collections import defaultdict
