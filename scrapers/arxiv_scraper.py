@@ -1,9 +1,7 @@
 """
-arxiv_scraper.py
-================
+One combined scraper for arXiv (ar5iv) papers.
 
-One combined scraper for arXiv (ar5iv) papers. Replaces the old
-scraper_functions.py + all_scraper.py split.
+Replaces the old scraper_functions.py + all_scraper.py split.
 
 For each paper, output is spread across five subfolders of the output
 directory (default "<year>_<month>", e.g. "25_04/"):
@@ -28,7 +26,7 @@ figures/ folder, i.e. "images/<file>") so you can join the JSON row to the
 file on disk.
 
 What changed vs. the old scraper
----------------------------------
+--------------------------------
 1. Output is split into figures/tables/HTMLs/paragraphs/metadata folders
    instead of one combined per-paper JSON, and figure images are actually
    downloaded (previously only the remote URL was recorded).
@@ -58,8 +56,8 @@ Usage
     python3 arxiv_scraper.py <year> <month> [--max_papers N] [--start_id N]
                              [--output_dir DIR] [--delay SECONDS]
 
-Example
--------
+Examples
+--------
     python3 arxiv_scraper.py 2025 04    # scrape ALL papers from April 2025
                                         # -> saved under 25_04/
 """
@@ -148,12 +146,16 @@ log = logging.getLogger(__name__)
 
 def fetch_soup(url: str) -> Optional[Tuple[BeautifulSoup, int]]:
     """
-    Download *url* and return (BeautifulSoup parse tree, raw HTML size in
-    bytes).
+    Download `url` and parse it.
 
     Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
-    error except 404. Returns None if every attempt fails (or on a 404,
-    which means the paper doesn't exist).
+    error except 404.
+
+    Returns
+    -------
+    tuple or None
+        (BeautifulSoup parse tree, raw HTML size in bytes), or None if every
+        attempt fails (or on a 404, which means the paper doesn't exist).
     """
     for attempt in range(1, MAX_RETRIES + 1):
         try:
@@ -195,8 +197,10 @@ def fetch_soup(url: str) -> Optional[Tuple[BeautifulSoup, int]]:
 
 
 def _outer_caption(tag: Tag) -> str:
-    """Grab the direct <figcaption class="ltx_caption"> of a <figure>-like tag
-    (used for both figures and tables -- ar5iv marks both the same way)."""
+    """Grab the direct <figcaption class="ltx_caption"> of a <figure>-like tag.
+
+    Used for both figures and tables -- ar5iv marks both the same way.
+    """
     for child in tag.children:
         if getattr(child, "name", None) == "figcaption" and "ltx_caption" in child.get(
             "class", []
@@ -212,8 +216,10 @@ def _outer_caption(tag: Tag) -> str:
 
 
 def parse_title_abstract(soup: BeautifulSoup) -> Tuple[str, str]:
-    """Extract the paper title and abstract text. Either value is an empty
-    string when the expected element cannot be found."""
+    """Extract the paper title and abstract text.
+
+    Either value is an empty string when the expected element cannot be found.
+    """
     title_tag = soup.find("h1", class_="ltx_title_document")
     title = ""
     if title_tag:
@@ -235,21 +241,24 @@ def parse_title_abstract(soup: BeautifulSoup) -> Tuple[str, str]:
 
 
 def _find_real_img(tag: Tag) -> Optional[Tag]:
-    """Return the first <img> inside *tag* that has a non-empty src, or None.
+    """Return the first <img> inside `tag` that has a non-empty src, or None.
 
     This is the "is this actually a figure?" test. ar5iv reuses
     <figure class="ltx_figure"> for text boxes, pseudo-code listings and
     empty layout wrappers; none of those carry an image, so anything that
-    fails this check is not treated as a figure."""
+    fails this check is not treated as a figure.
+    """
     return next(
         (img for img in tag.find_all("img") if (img.get("src") or "").strip()), None
     )
 
 
 def _top_level_image_figures(soup: BeautifulSoup) -> List[Tag]:
-    """Top-level <figure class="ltx_figure"> elements that contain a real
-    image. Shared by parse_figures and parse_figure_references so both see
-    the exact same set of figures (and the same fallback numbering)."""
+    """Return top-level <figure class="ltx_figure"> elements that contain a real image.
+
+    Shared by parse_figures and parse_figure_references so both see
+    the exact same set of figures (and the same fallback numbering).
+    """
     return [
         fig
         for fig in soup.find_all("figure", class_="ltx_figure")
@@ -265,10 +274,15 @@ def _figure_id(fig: Tag, sequential_idx: int) -> int:
 
 
 def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
-    """Extract every top-level figure (and its sub-panels, if any) as one row
-    per panel: {figure_id, sub_id, source, caption, sub_caption}.
+    """Extract every top-level figure (and its sub-panels, if any).
 
-    Figures and sub-panels without a real <img> are skipped."""
+    Figures and sub-panels without a real <img> are skipped.
+
+    Returns
+    -------
+    List[dict]
+        One row per panel: {figure_id, sub_id, source, caption, sub_caption}.
+    """
     rows: List[dict] = []
 
     for sequential_idx, fig in enumerate(_top_level_image_figures(soup), start=1):
@@ -342,11 +356,13 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
 
 
 def _extract_table_rows(table_tag: Tag) -> List[List[str]]:
-    """Turn an HTML <table> into a list of rows, each a list of cell texts
-    (math-aware, whitespace-normalized). Header/body distinction is not
-    tracked separately -- ar5iv usually marks header cells with <th> but
+    """Turn an HTML <table> into a list of rows, each a list of cell texts.
+
+    Cell texts are math-aware and whitespace-normalized. Header/body distinction
+    is not tracked separately -- ar5iv usually marks header cells with <th> but
     downstream consumers rarely need that split for text-only use, so all
-    rows are returned in document order."""
+    rows are returned in document order.
+    """
     rows: List[List[str]] = []
     for tr in table_tag.find_all("tr"):
         cells = tr.find_all(["td", "th"])
@@ -358,13 +374,18 @@ def _extract_table_rows(table_tag: Tag) -> List[List[str]]:
 
 
 def parse_tables(soup: BeautifulSoup) -> List[dict]:
-    """Extract every top-level table (and its sub-tables, if any) as one row
-    per sub-table: {table_id, sub_id, rows, caption, sub_caption}.
+    """Extract every top-level table (and its sub-tables, if any).
 
     ar5iv wraps tables the same way it wraps figures: a <figure
     class="ltx_table"> holding a <figcaption class="ltx_caption"> plus one
     or more <table> elements (sub-tables use class "ltx_table_panel", just
-    like figure sub-panels)."""
+    like figure sub-panels).
+
+    Returns
+    -------
+    List[dict]
+        One row per sub-table: {table_id, sub_id, rows, caption, sub_caption}.
+    """
     rows_out: List[dict] = []
     sequential_idx = 0
 
@@ -461,10 +482,12 @@ def parse_tables(soup: BeautifulSoup) -> List[dict]:
 
 
 def _body_paragraph_texts(soup: BeautifulSoup) -> List[str]:
-    """All ltx_p paragraph texts that live in the paper body -- i.e. NOT
-    inside a figure/table (so captions and table cells don't get treated as
-    "body text that mentions this figure") and NOT inside the abstract
-    (which is already captured separately)."""
+    """Return all ltx_p paragraph texts that live in the paper body.
+
+    That is, NOT inside a figure/table (so captions and table cells don't get
+    treated as "body text that mentions this figure") and NOT inside the abstract
+    (which is already captured separately).
+    """
     texts: List[str] = []
     for para in soup.find_all("p", class_="ltx_p"):
         if para.find_parent("figure") is not None:
@@ -484,12 +507,24 @@ def _build_reference_map(
     abbrev_pattern: str,
 ) -> dict:
     """
-    Generic "which paragraphs mention item N" builder, shared by figures and
-    tables.
+    Find which paragraphs mention each item; shared by figures and tables.
 
-    label:           display label, e.g. "Figure" or "Table"
-    abbrev_pattern:  regex alternation for how the label may be abbreviated
-                      in running text, e.g. r"fig(?:ure)?" or r"tab(?:le)?"
+    Parameters
+    ----------
+    item_ids : List[int]
+        Figure or table numbers.
+    body_paragraphs : List[str]
+        Paragraph texts to search.
+    label : str
+        Display label, e.g. "Figure" or "Table".
+    abbrev_pattern : str
+        Regex alternation for how the label may be abbreviated in running
+        text, e.g. r"fig(?:ure)?" or r"tab(?:le)?".
+
+    Returns
+    -------
+    dict
+        {"<label> N": [paragraph_text, ...]}.
     """
     body_paragraphs = list(dict.fromkeys(body_paragraphs))
     references: dict = {f"{label} {item_id}": [] for item_id in item_ids}
@@ -540,8 +575,10 @@ _ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
 
 
 def parse_categories(paper_id: str) -> List[str]:
-    """Extract arXiv subject categories by cross-referencing the official
-    arXiv API (categories aren't present in the ar5iv HTML body)."""
+    """Extract arXiv subject categories via the official arXiv API.
+
+    Categories aren't present in the ar5iv HTML body.
+    """
     categories: List[str] = []
     try:
         log.info("Fetching categories via arXiv API for ID: %s", paper_id)
@@ -570,8 +607,9 @@ def parse_categories(paper_id: str) -> List[str]:
 
 def _is_incomplete_fragment(text: str) -> bool:
     """
-    A paragraph fragment is treated as "the sentence hasn't ended yet" if
-    ANY of the following hold:
+    Check whether a paragraph fragment stops before its sentence has ended.
+
+    It is treated as "the sentence hasn't ended yet" if ANY of the following hold:
 
       1. It's very short (<= SHORT_FRAGMENT_MAX_WORDS words) -- even if it's
          grammatically a full sentence (e.g. "See below.", "Thanks."), short
@@ -628,10 +666,10 @@ def _is_incomplete_fragment(text: str) -> bool:
 
 def merge_incomplete_paragraphs(paragraphs: List[str]) -> List[str]:
     """
-    Merge paragraph fragments that look incomplete (see
-    _is_incomplete_fragment) into a neighboring paragraph, so that
-    downstream consumers get whole thoughts instead of "As shown below:"
-    as its own paragraph.
+    Merge paragraph fragments that look incomplete into a neighboring paragraph.
+
+    This way downstream consumers get whole thoughts instead of "As shown
+    below:" as its own paragraph (see _is_incomplete_fragment).
 
     Fragments are merged FORWARD into the next paragraph by default (a
     colon/semicolon or a short lead-in usually introduces what follows).
@@ -663,12 +701,13 @@ def merge_incomplete_paragraphs(paragraphs: List[str]) -> List[str]:
 
 def extract_paragraphs(soup: BeautifulSoup) -> List[str]:
     """
-    Extract the text of every body paragraph (<p class="ltx_p">), in
-    document order, with math converted to LaTeX-ish text and whitespace
-    normalized, EXCLUDING paragraphs that live inside a figure/table
-    (those belong to captions/table cells, not the running text) or inside
-    the abstract (captured separately). Incomplete fragments -- see
-    merge_incomplete_paragraphs -- are stitched back together.
+    Extract the text of every body paragraph (<p class="ltx_p">), in document order.
+
+    Math is converted to LaTeX-ish text and whitespace normalized, EXCLUDING
+    paragraphs that live inside a figure/table (those belong to captions/table
+    cells, not the running text) or inside the abstract (captured separately).
+    Incomplete fragments -- see merge_incomplete_paragraphs -- are stitched
+    back together.
     """
     raw_paragraphs = _body_paragraph_texts(soup)
     return merge_incomplete_paragraphs(raw_paragraphs)
@@ -686,7 +725,7 @@ def _guess_image_extension(url: str) -> str:
 
 
 def download_image(url: str, dest_path: Path) -> bool:
-    """Download the image at *url* to *dest_path*. Returns True on success."""
+    """Download the image at `url` to `dest_path`. Returns True on success."""
     for attempt in range(1, MAX_RETRIES + 1):
         try:
             response = requests.get(url, timeout=30)
@@ -736,8 +775,10 @@ def download_image(url: str, dest_path: Path) -> bool:
 
 
 def _ensure_output_subdirs(output_dir: Path) -> dict:
-    """Create (if needed) and return the paths of the five output subfolders
-    and figures/images/."""
+    """Create (if needed) and return the paths of the output subfolders.
+
+    These are the five output subfolders and figures/images/.
+    """
     subdirs = {
         "figures": output_dir / "figures",
         "images": output_dir / "figures" / "images",
@@ -758,24 +799,31 @@ def process_paper(
     output_dir: Optional[Path] = None,
 ) -> bool:
     """
-    Scrape a single arXiv paper and save its data across five subfolders of
-    *output_dir* (created if needed): figures/ (+ figures/images/), tables/,
-    HTMLs/, paragraphs/, metadata/ -- see the layout diagram above
-    process_paper for exact paths.
+    Scrape a single arXiv paper and save its data across five subfolders.
+
+    The subfolders of `output_dir` (created if needed) are figures/
+    (+ figures/images/), tables/, HTMLs/, paragraphs/, metadata/ -- see the
+    layout diagram above process_paper for exact paths.
 
     Parameters
     ----------
-    paper_id: the five-digit arXiv sequence number, e.g. "12325".
-              Combined with *year* and *month* -> "YYMM.NNNNN".
-    year:     two-digit year string, e.g. "25".
-    month:    two-digit month string, e.g. "10".
-    output_dir: base directory for the five subfolders (current dir if None).
+    paper_id : str
+        The five-digit arXiv sequence number, e.g. "12325".
+        Combined with `year` and `month` -> "YYMM.NNNNN".
+    year : str
+        Two-digit year string, e.g. "25".
+    month : str
+        Two-digit month string, e.g. "10".
+    output_dir : Path, optional
+        Base directory for the five subfolders (current dir if None).
 
     Returns
     -------
-    bool: True if a paper was found at this ID (whether or not its data was
-    actually saved -- see MIN_HTML_SIZE_BYTES), False when the page returned a
-    404 or every download attempt failed (scrape_month stops in both cases).
+    bool
+        True if a paper was found at this ID (whether or not its data was
+        actually saved -- see MIN_HTML_SIZE_BYTES), False when the page
+        returned a 404 or every download attempt failed (scrape_month stops
+        in both cases).
     """
     full_id = f"{year}{month}.{paper_id}"
     paper_url = ARXIV_HTML_BASE + full_id
@@ -929,8 +977,9 @@ def scrape_month(
     delay: float = REQUEST_DELAY_SECONDS,
 ) -> None:
     """
-    Iterate over arXiv paper IDs for a given *year*/*month* and scrape each
-    one until a page returns a 404 or can't be downloaded after every retry.
+    Iterate over arXiv paper IDs for a given `year`/`month` and scrape each one.
+
+    Stops when a page returns a 404 or can't be downloaded after every retry.
     Both are treated as the end of the month.
     """
     log.info(
@@ -971,9 +1020,16 @@ def scrape_month(
 
 
 def normalize_year(year: str) -> str:
-    """arXiv IDs use a 2-digit year (YYMM.NNNNN). Accept either "25" or
-    "2025" on the command line and normalize to the 2-digit form used in
-    the actual paper ID / URL. Raises ValueError for anything else."""
+    """Normalize a year to the 2-digit form used in the actual paper ID / URL.
+
+    arXiv IDs use a 2-digit year (YYMM.NNNNN). Accept either "25" or
+    "2025" on the command line.
+
+    Raises
+    ------
+    ValueError
+        For anything else.
+    """
     year = year.strip()
     if len(year) == 2 and year.isdigit():
         return year

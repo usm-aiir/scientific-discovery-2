@@ -1,6 +1,6 @@
 """
-figure_table_scraper.py
-=======================
+Scrape figures and tables from arXiv papers in a single pass.
+
 Scrapes ar5iv (arXiv) HTML pages for a paper's metadata, figures
 (including sub-figures/panels), tables (including sub-tables/panels),
 captions, and in-text references to each figure/table — then writes
@@ -38,7 +38,7 @@ Output layout
 both kinds of items live in the same two files but stay easy to filter.
 
 Table JSONL record shape (one line per table / sub-table panel)
------------------------------------------------------------------
+---------------------------------------------------------------
 {
   "paper_id": "2410.00004",
   "table_id": "2410.00004_T1",       # <paper_id>_T<table number>[<sub_id>]
@@ -146,8 +146,9 @@ _ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
 
 def parse_categories(paper_id: str) -> List[str]:
     """
-    Extract arXiv subject categories via the official arXiv API, since
-    categories are missing from the raw ar5iv HTML body.
+    Extract arXiv subject categories via the official arXiv API.
+
+    Categories are missing from the raw ar5iv HTML body.
     """
     categories: List[str] = []
     try:
@@ -188,10 +189,14 @@ def _outer_caption(fig_tag: Tag) -> Tuple[str, List[dict]]:
 
 def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
     """
-    Find every top-level figure and return one record per figure (or per
-    sub-panel, for multi-part figures like Figure 3(a)/(b)).
+    Find every top-level figure on the page.
 
-    Each record: {figure_id, sub_id, source, caption, sub_caption, footnotes}
+    Returns
+    -------
+    List[dict]
+        One record per figure (or per sub-panel, for multi-part figures like
+        Figure 3(a)/(b)). Each record:
+        {figure_id, sub_id, source, caption, sub_caption, footnotes}
     """
     rows: List[dict] = []
     sequential_idx = 0
@@ -292,8 +297,13 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
 
 
 def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
-    """Return {"Figure N": [paragraph_text, ...]} scanning body paragraphs
-    for mentions like 'Figure 3', 'Fig. 3', 'Fig 3a'."""
+    """Scan body paragraphs for mentions like 'Figure 3', 'Fig. 3', 'Fig 3a'.
+
+    Returns
+    -------
+    Dict[str, List[str]]
+        {"Figure N": [paragraph_text, ...]}.
+    """
     figure_numbers: List[str] = []
     references: Dict[str, List[str]] = {}
     top_level_figures = [
@@ -335,11 +345,13 @@ def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
 
 def _split_into_logical_groups(table_fig: Tag) -> List[Tuple[Tag, List[Tag]]]:
     """
+    Split a table wrapper's direct children into one group per logical table.
+
     Most `<figure class="ltx_table">` wrappers contain exactly one logical
     table. Occasionally one wrapper contains SEVERAL logical tables back
-    to back (multiple <figcaption> direct children). This splits the
-    wrapper's direct children into (figcaption, [content_tags]) groups so
-    each logical table is handled independently.
+    to back (multiple <figcaption> direct children). The children are split
+    into (figcaption, [content_tags]) groups so each logical table is
+    handled independently.
     """
     groups: List[Tuple[Tag, List[Tag]]] = []
     current = None
@@ -376,11 +388,16 @@ def _find_direct_table(content_tags: List[Tag]) -> Optional[Tag]:
 
 def parse_tables(soup: BeautifulSoup, paper_id: str) -> List[dict]:
     """
-    Find every table on the page and return one record per logical table
-    (or per sub-panel, for multi-part tables like Table 14(a)/(b)).
+    Find every table on the page.
 
     Each record carries its own caption/sub_caption/footnotes so callers
     can fan them out into separate caption/reference/table-data outputs.
+
+    Returns
+    -------
+    List[dict]
+        One record per logical table (or per sub-panel, for multi-part
+        tables like Table 14(a)/(b)).
     """
     records: List[dict] = []
     sequential_idx = 0
@@ -521,8 +538,13 @@ def _append_single_record(
 
 
 def parse_table_references(soup: BeautifulSoup) -> Dict[int, List[str]]:
-    """Return {table_num: [paragraph_text, ...]} scanning body paragraphs
-    for mentions like 'Table 3', 'Tab. 3', 'Tab 3a'."""
+    """Scan body paragraphs for mentions like 'Table 3', 'Tab. 3', 'Tab 3a'.
+
+    Returns
+    -------
+    Dict[int, List[str]]
+        {table_num: [paragraph_text, ...]}.
+    """
     table_numbers: List[int] = []
     sequential_idx = 0
 
@@ -573,18 +595,19 @@ def process_paper(
     output_dir: Path,
 ) -> bool:
     """
-    Scrape a single arXiv paper (one HTTP fetch of the ar5iv HTML page) and
-    persist metadata, figures, table data, captions, and references into
-    their own separated output files.
+    Scrape a single arXiv paper (one HTTP fetch of the ar5iv HTML page).
+
+    Metadata, figures, table data, captions, and references are persisted
+    into their own separated output files.
 
     Parameters
     ----------
-    paper_id:
+    paper_id : str
         The five-digit arXiv sequence number, e.g. ``"12325"``.
-        Combined with *year* and *month* it forms the full ID ``YYMM.NNNNN``.
-    year, month:
+        Combined with `year` and `month` it forms the full ID ``YYMM.NNNNN``.
+    year, month : str
         Two-digit strings, e.g. ``"25"`` / ``"10"``.
-    output_dir:
+    output_dir : Path
         Root directory for all output files.
 
     Returns
@@ -734,20 +757,21 @@ def scrape_month(
     start_id: int = 1,
 ) -> None:
     """
-    Iterate over arXiv paper IDs for a given *year* / *month* and scrape
-    each one. IDs with no paper are skipped, not treated as the end of the
-    month: scraping stops only at *max_papers* or after ID 99999.
+    Iterate over arXiv paper IDs for a given `year` / `month` and scrape each one.
+
+    IDs with no paper are skipped, not treated as the end of the month:
+    scraping stops only at `max_papers` or after ID 99999.
 
     Parameters
     ----------
-    year, month:
+    year, month : str
         Two-digit strings, e.g. ``"25"`` / ``"10"``.
-    output_dir:
+    output_dir : Path
         Root directory for all output files.
-    max_papers:
+    max_papers : int, optional
         Stop after processing this many papers (useful for testing).
         Pass None to try every ID up to 99999.
-    start_id:
+    start_id : int, optional
         Numeric ID to begin from (default 1); useful for resuming.
     """
     log.info(
@@ -784,7 +808,7 @@ def scrape_range(
     output_dir: Path,
     max_papers_per_month: Optional[int] = None,
 ) -> None:
-    """Scrape every (year, month) combination in *years* × *months*."""
+    """Scrape every (year, month) combination in `years` × `months`."""
     for year in years:
         for month in months:
             scrape_month(year, month, output_dir, max_papers=max_papers_per_month)

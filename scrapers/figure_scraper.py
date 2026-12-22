@@ -1,6 +1,6 @@
 """
-figure_scraper.py
-=================
+Scrape figures, captions and figure references from arXiv papers.
+
 Scientific Discovery
 Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 
@@ -28,8 +28,8 @@ Usage
 -----
     python figure_scraper.py <year> <month> [--max-papers N] [--start-id N]
 
-Example
--------
+Examples
+--------
     python figure_scraper.py 24 10   # scrapes all of October 2024
 """
 
@@ -98,8 +98,7 @@ def _outer_caption(fig_tag: BeautifulSoup) -> str:
 
 def is_equation_figure(fig_tag) -> bool:
     """
-    Return True if this ``ltx_figure`` element represents a math equation
-    rather than an actual figure.
+    Return True if this ``ltx_figure`` element is a math equation, not a figure.
 
     arXiv HTML uses the same ``ltx_figure`` class for both equations and
     figures, so we filter equations out by checking for equation-specific
@@ -123,13 +122,16 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
     Handles both simple figures and multi-panel figures (subfigures labeled
     (a), (b), etc.). Equation figures are skipped.
 
-    Returns a list of dicts with keys:
-        figure_id   – integer figure number
-        sub_id      – sub-panel letter ("a", "b", …) or None
-        html_id     – id attribute of the panel or figure element
-        source      – absolute URL of the figure image, or None
-        caption     – outer (top-level) caption text
-        sub_caption – individual panel caption text, or None
+    Returns
+    -------
+    list[dict]
+        Dicts with keys:
+            figure_id   – integer figure number
+            sub_id      – sub-panel letter ("a", "b", …) or None
+            html_id     – id attribute of the panel or figure element
+            source      – absolute URL of the figure image, or None
+            caption     – outer (top-level) caption text
+            sub_caption – individual panel caption text, or None
     """
     rows: list[dict] = []
     sequential_idx = 0
@@ -221,11 +223,13 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
 
 def parse_figure_references(soup: BeautifulSoup) -> dict[str, list[str]]:
     """
-    Find every paragraph in the paper body that mentions a figure by number,
-    and return them grouped by figure label.
+    Find every paragraph in the paper body that mentions a figure by number.
 
-    Returns a dict mapping ``"Figure N"`` to a list of paragraph strings that
-    contain a reference to that figure.
+    Returns
+    -------
+    dict[str, list[str]]
+        Maps ``"Figure N"`` to a list of paragraph strings that contain a
+        reference to that figure.
     """
     figure_numbers: list[str] = []
     references: dict[str, list[str]] = {}
@@ -273,7 +277,7 @@ _ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
 
 def parse_categories(paper_id: str) -> list[str]:
     """
-    Fetch arXiv subject categories for *paper_id* via the official arXiv API.
+    Fetch arXiv subject categories for `paper_id` via the official arXiv API.
 
     Categories are not embedded in the ar5iv HTML body, so we query
     ``export.arxiv.org/api/query`` and parse the Atom XML response.
@@ -285,8 +289,11 @@ def parse_categories(paper_id: str) -> list[str]:
     A 3-second sleep is always performed after the API call to respect the
     arXiv rate-limit guidelines.
 
-    Returns a list of category strings (e.g. ``["cs.HC", "cs.AI"]``), or an
-    empty list if the API call fails.
+    Returns
+    -------
+    list[str]
+        Category strings (e.g. ``["cs.HC", "cs.AI"]``), or an empty list if
+        the API call fails.
     """
     categories = []
     try:
@@ -331,15 +338,15 @@ def process_paper(
 
     Parameters
     ----------
-    paper_id:
+    paper_id : str
         Zero-padded five-digit sequence number, e.g. ``"12325"``.
-        Combined with *year* and *month* it forms the full ID ``YYMM.NNNNN``
+        Combined with `year` and `month` it forms the full ID ``YYMM.NNNNN``
         (e.g. ``"2410.12325"``).
-    year:
+    year : str
         Two-digit year string, e.g. ``"24"``.
-    month:
+    month : str
         Two-digit month string, e.g. ``"10"``.
-    output_dir:
+    output_dir : Path
         Root directory for all output files.
 
     Returns
@@ -457,14 +464,17 @@ def process_paper(
 
 def _load_scraped_ids(captions_path: Path) -> set[str]:
     """
-    Return the set of paper_ids already written to *captions_path*.
+    Return the set of paper_ids already written to `captions_path`.
 
     Captions are written before references and metadata, so a paper whose
     scrape was interrupted after its captions were saved counts as done and
     its missing references or metadata are not filled in on resume. Papers
     without figures have no caption rows, so they are scraped again.
 
-    Returns an empty set when the file does not yet exist.
+    Returns
+    -------
+    set[str]
+        The paper_ids, or an empty set when the file does not yet exist.
     """
     if not captions_path.exists():
         return set()
@@ -496,11 +506,11 @@ def scrape_month(
     start_id: int = 1,
 ) -> None:
     """
-    Scrape all papers for a given *year* / *month* in sequence.
+    Scrape all papers for a given `year` / `month` in sequence.
 
-    Iterates over paper IDs starting from *start_id*. IDs with no paper are
+    Iterates over paper IDs starting from `start_id`. IDs with no paper are
     skipped, not treated as the end of the month: scraping stops only when
-    *max_papers* papers have been processed or ID 99999 is reached.
+    `max_papers` papers have been processed or ID 99999 is reached.
 
     Already-scraped papers are detected automatically by reading the existing
     captions TSV; any paper whose ID already appears there is skipped without
@@ -509,15 +519,15 @@ def scrape_month(
 
     Parameters
     ----------
-    year:
+    year : str
         Two-digit year, e.g. ``"24"``.
-    month:
+    month : str
         Two-digit month, e.g. ``"10"``.
-    output_dir:
+    output_dir : Path
         Root directory for all output files.
-    max_papers:
+    max_papers : int, optional
         Stop after this many papers with a page. Pass None to scrape all.
-    start_id:
+    start_id : int, optional
         Numeric ID to start from (default 1). Useful for resuming an
         interrupted run.
     """

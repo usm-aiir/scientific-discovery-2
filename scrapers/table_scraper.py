@@ -1,6 +1,6 @@
 """
-table_scraper.py
-================
+Scrape tables and table references from arXiv papers.
+
 Scientific Discovery
 Author: Adah Holt (AI-IR Lab, University of Southern Maine, 2026)
 
@@ -150,9 +150,13 @@ def _outer_table_caption(table_fig: Tag) -> Tuple[str, List[dict]]:
     """
     Extract the top-level caption from a table figure element.
 
-    Returns ``(caption_text, footnotes)``. Only looks at direct
-    ``<figcaption class="ltx_caption">`` children to avoid picking up
-    sub-panel captions.
+    Only looks at direct ``<figcaption class="ltx_caption">`` children to
+    avoid picking up sub-panel captions.
+
+    Returns
+    -------
+    tuple
+        ``(caption_text, footnotes)``.
     """
     for tag in table_fig.children:
         if (
@@ -251,12 +255,17 @@ def _find_top_level_tables(content_tags: List[Tag]) -> List[Tag]:
 
 def _parse_tables(soup: BeautifulSoup, paper_id: str) -> List[dict]:
     """
-    Find every table on the page and return one record per logical table
-    (or per sub-panel for multi-part tables like Table 14(a)/(b)).
+    Find every table on the page.
 
     Note: records returned here do not yet have the ``references`` field.
     Use ``build_table_records()`` instead, which attaches references and
     is the intended public entry point.
+
+    Returns
+    -------
+    List[dict]
+        One record per logical table (or per sub-panel for multi-part tables
+        like Table 14(a)/(b)).
     """
     records: List[dict] = []
     sequential_idx = 0
@@ -517,8 +526,10 @@ _CAPTION_LABEL_RE = re.compile(
 
 def _caption_label(caption: str) -> Optional[str]:
     """
-    Return the table label in *caption* (``"3"``, ``"III"``, ``"A1"``, ``"A"``),
-    or None when the caption has no label. ``"B.2"`` is returned as ``"B2"``.
+    Return the table label in `caption`, or None when it has no label.
+
+    Labels look like ``"3"``, ``"III"``, ``"A1"`` or ``"A"``. ``"B.2"`` is
+    returned as ``"B2"``.
     """
     m = _CAPTION_LABEL_RE.search(caption)
     if not m:
@@ -528,7 +539,7 @@ def _caption_label(caption: str) -> Optional[str]:
 
 
 def _reference_pattern(label: str) -> re.Pattern:
-    """Build the pattern that finds mentions of the table called *label*."""
+    """Build the pattern that finds mentions of the table called `label`."""
     if label.isdigit():
         return re.compile(
             rf"\bTab(?:le|\.?)?\s*{label}(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
@@ -549,17 +560,20 @@ def _reference_pattern(label: str) -> re.Pattern:
 
 def _parse_table_references(soup: BeautifulSoup) -> dict:
     """
-    Return ``{table_label: [paragraph_text, ...]}`` for every logical table,
-    scanning body paragraphs for mentions of that table.
-
-    ``table_label`` is the canonical label string extracted from the caption
-    (e.g. ``"3"``, ``"III"``, ``"A1"``).  It is not stored on the records:
-    ``build_table_records`` derives it again from each caption to join them.
+    Scan body paragraphs for mentions of every logical table.
 
     Handles:
     - Arabic numerals:   Table 3, Tab. 3, Tab 3a
     - Roman numerals:    TABLE I, Table II, Tab. IV (uppercase only)
     - Appendix prefixes: Table A1, Table B.2, Table A
+
+    Returns
+    -------
+    dict
+        ``{table_label: [paragraph_text, ...]}``. ``table_label`` is the
+        canonical label string extracted from the caption (e.g. ``"3"``,
+        ``"III"``, ``"A1"``).  It is not stored on the records:
+        ``build_table_records`` derives it again from each caption to join them.
     """
     # --- Step 1: extract one label per logical table from its caption ---------
     table_labels: List[str] = []
@@ -607,7 +621,7 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
 
 def build_table_records(soup: BeautifulSoup, paper_id: str) -> List[dict]:
     """
-    Parse all tables from *soup* and attach in-text references to each record.
+    Parse all tables from `soup` and attach in-text references to each record.
 
     This is the main entry point for external use. It returns complete records
     matching the output shape described in the module docstring, including the
@@ -618,9 +632,9 @@ def build_table_records(soup: BeautifulSoup, paper_id: str) -> List[dict]:
 
     Parameters
     ----------
-    soup:
+    soup : BeautifulSoup
         Parsed BeautifulSoup tree of an ar5iv paper page.
-    paper_id:
+    paper_id : str
         Full arXiv ID string, e.g. ``"2410.12325"``.
 
     Returns
@@ -649,7 +663,10 @@ def _load_scraped_paper_ids(jsonl_path: Path, metadata_path: Path) -> set:
     no tables (which write metadata but nothing to the JSONL) are also
     skipped on resume.
 
-    Returns an empty set when neither file exists yet.
+    Returns
+    -------
+    set
+        The paper_ids, or an empty set when neither file exists yet.
     """
     scraped: set = set()
 
@@ -700,13 +717,16 @@ ARXIV_API_DELAY_SECONDS = 3.0  # arXiv asks for ≥3 s between API requests
 
 def _parse_categories(paper_id: str) -> list[str]:
     """
-    Fetch arXiv subject categories for *paper_id* via the official arXiv API.
+    Fetch arXiv subject categories for `paper_id` via the official arXiv API.
 
     Sleeps for ARXIV_API_DELAY_SECONDS after each call to respect arXiv's
     recommended rate limit of one request every 3 seconds.
 
-    Returns a list of category strings (e.g. ``["cs.LG", "cs.CV"]``), or an
-    empty list if the API call fails or returns no results.
+    Returns
+    -------
+    list[str]
+        Category strings (e.g. ``["cs.LG", "cs.CV"]``), or an empty list if
+        the API call fails or returns no results.
     """
     categories: list[str] = []
     try:
@@ -738,7 +758,7 @@ def _write_metadata_row(
     path: Path,
 ) -> None:
     """
-    Append one metadata row to *path* (a TSV file).
+    Append one metadata row to `path` (a TSV file).
 
     Creates parent directories and writes the header on the first call.
     The columns match the metadata TSV produced by ``figure_scraper.py``.
@@ -777,22 +797,23 @@ def process_paper(
     output_dir: Path,
 ) -> bool:
     """
-    Fetch a single arXiv paper's ar5iv HTML page, extract all table records,
-    and append them to this month's JSONL output file. Also writes one row
-    to this month's table metadata TSV (title, abstract, categories) so that
+    Fetch a single arXiv paper's ar5iv HTML page and extract all table records.
+
+    The records are appended to this month's JSONL output file. Also writes one
+    row to this month's table metadata TSV (title, abstract, categories) so that
     ``table_sampler.py`` can populate those fields without needing a separate
     figure-scraper run.
 
     Parameters
     ----------
-    paper_id:
+    paper_id : str
         Zero-padded five-digit sequence number, e.g. ``"12325"``.
-        Combined with *year* and *month* it forms the full ID ``YYMM.NNNNN``.
-    year:
+        Combined with `year` and `month` it forms the full ID ``YYMM.NNNNN``.
+    year : str
         Two-digit year string, e.g. ``"24"``.
-    month:
+    month : str
         Two-digit month string, e.g. ``"10"``.
-    output_dir:
+    output_dir : Path
         Root directory for all output files.
 
     Returns
@@ -839,24 +860,24 @@ def scrape_month(
     start_id: int = 1,
 ) -> None:
     """
-    Scrape tables from all papers for a given *year* / *month* in sequence.
+    Scrape tables from all papers for a given `year` / `month` in sequence.
 
-    Iterates over paper IDs starting from *start_id*. Skips papers that were
+    Iterates over paper IDs starting from `start_id`. Skips papers that were
     already scraped, and IDs whose page is missing (404) or can't be
-    downloaded, and continues to the next. Stops when *max_papers*
+    downloaded, and continues to the next. Stops when `max_papers`
     papers have been successfully processed, or when all IDs are exhausted.
 
     Parameters
     ----------
-    year:
+    year : str
         Two-digit year, e.g. ``"24"``.
-    month:
+    month : str
         Two-digit month, e.g. ``"10"``.
-    output_dir:
+    output_dir : Path
         Root directory for all output files.
-    max_papers:
+    max_papers : int, optional
         Stop after this many successful papers. Pass None to scrape all.
-    start_id:
+    start_id : int, optional
         Numeric ID to start from (default 1). Useful for resuming an
         interrupted run.
     """
@@ -906,8 +927,9 @@ def scrape_month(
 
 def backfill_categories(year: str, month: str, output_dir: Path) -> None:
     """
-    Re-fetch arXiv categories for papers that have a blank categories field
-    in the existing metadata TSV, then rewrite the file with the gaps filled.
+    Re-fetch arXiv categories for papers that have a blank categories field.
+
+    Reads the existing metadata TSV, then rewrites the file with the gaps filled.
 
     This is a recovery tool for runs where the arXiv API was rate-limited
     mid-scrape and left many rows without categories. It does not re-scrape
@@ -915,11 +937,11 @@ def backfill_categories(year: str, month: str, output_dir: Path) -> None:
 
     Parameters
     ----------
-    year:
+    year : str
         Two-digit year string, e.g. ``"24"``.
-    month:
+    month : str
         Two-digit month string, e.g. ``"06"``.
-    output_dir:
+    output_dir : Path
         Root directory containing the metadata TSV.
     """
     metadata_path = output_dir / f"table_metadata_{year}_{month}.tsv"

@@ -1,8 +1,4 @@
-"""
-common.py
-=========
-Helpers shared by the scrapers in this folder.
-"""
+"""Helpers shared by the scrapers in this folder."""
 
 from __future__ import annotations
 
@@ -32,11 +28,16 @@ log = logging.getLogger(__name__)
 
 def fetch_soup(url: str) -> Optional[BeautifulSoup]:
     """
-    Download *url* and return a BeautifulSoup parse tree.
+    Download `url` and return a BeautifulSoup parse tree.
 
     Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
-    error except 404. Returns None if the page does not exist (404) or if
-    every attempt fails.
+    error except 404.
+
+    Returns
+    -------
+    BeautifulSoup or None
+        The parse tree, or None if the page does not exist (404) or if
+        every attempt fails.
     """
     for attempt in range(1, MAX_RETRIES + 1):
         try:
@@ -72,9 +73,14 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
 
 def download_image(url: str, dest_path: Path) -> bool:
     """
-    Download a binary resource (image) from *url* and save it to *dest_path*.
+    Download a binary resource (image) from `url` and save it to `dest_path`.
 
-    Creates parent directories as needed. Returns True on success, False on failure.
+    Creates parent directories as needed.
+
+    Returns
+    -------
+    bool
+        True on success, False on failure.
     """
     dest_path.parent.mkdir(parents=True, exist_ok=True)
     try:
@@ -96,8 +102,10 @@ def download_image(url: str, dest_path: Path) -> bool:
 
 def extract_text_with_math(element) -> str:
     """
-    Recursively extract text from a BeautifulSoup element, rendering
-    LaTeX math tags as inline ``$...$`` expressions rather than discarding them.
+    Recursively extract text from a BeautifulSoup element.
+
+    LaTeX math tags are rendered as inline ``$...$`` expressions rather than
+    discarded.
     """
     if isinstance(element, NavigableString):
         return str(element)
@@ -109,9 +117,10 @@ def extract_text_with_math(element) -> str:
 
 def _flatten_nested_table(table_tag: Tag) -> str:
     """
-    Flatten a ``<table>`` that appears inside a cell into a single
-    readable string. ar5iv occasionally uses a tiny nested table to render
-    a multi-line header (e.g. "Alpha on" / "Sequence" stacked vertically).
+    Flatten a ``<table>`` that appears inside a cell into a single readable string.
+
+    ar5iv occasionally uses a tiny nested table to render a multi-line header
+    (e.g. "Alpha on" / "Sequence" stacked vertically).
     """
     parts = []
     for cell in table_tag.find_all(["td", "th"]):
@@ -123,13 +132,17 @@ def _flatten_nested_table(table_tag: Tag) -> str:
 
 def extract_text_and_footnotes(element) -> Tuple[str, List[dict]]:
     """
-    Walk *element* recursively, returning ``(clean_text, footnotes)`` where:
+    Walk `element` recursively, collecting its text and footnotes.
 
-    - ``clean_text`` has math rendered as ``$...$`` and inline footnote
-      spans replaced with lightweight ``[^N]`` markers.
-    - ``footnotes`` is a list of ``{"marker": "N", "text": "..."}`` dicts
-      pulled from any ``ltx_note ltx_role_footnote`` spans found inside
-      *element* (these appear in both captions and cells in ar5iv HTML).
+    Returns
+    -------
+    clean_text : str
+        Has math rendered as ``$...$`` and inline footnote spans replaced
+        with lightweight ``[^N]`` markers.
+    footnotes : List[dict]
+        A list of ``{"marker": "N", "text": "..."}`` dicts pulled from any
+        ``ltx_note ltx_role_footnote`` spans found inside `element` (these
+        appear in both captions and cells in ar5iv HTML).
     """
     footnotes: List[dict] = []
 
@@ -190,7 +203,11 @@ def split_subcaptions(caption: str) -> List[Tuple[str, str]]:
     Example input:  "Figure 1: (a) First panel. (b) Second panel."
     Example output: [("a", "First panel."), ("b", "Second panel.")]
 
-    Returns an empty list if no sub-panel labels are found.
+    Returns
+    -------
+    List[Tuple[str, str]]
+        One (letter, text) pair per sub-panel, or an empty list if no
+        sub-panel labels are found.
     """
     pattern = re.compile(r"\(([a-z])\)\s*([^)]*?)(?=\s*\([a-z]\)|$)")
     matches = pattern.findall(caption)
@@ -204,8 +221,9 @@ def split_subcaptions(caption: str) -> List[Tuple[str, str]]:
 
 def _iter_top_level_rows(table_tag: Tag) -> List[Tag]:
     """
-    Return this table's own ``<tr>`` elements in document order without
-    descending into any nested ``<table>`` that might live inside a cell.
+    Return this table's own ``<tr>`` elements in document order.
+
+    Does not descend into any nested ``<table>`` that might live inside a cell.
     """
     rows: List[Tag] = []
     for child in table_tag.find_all(["thead", "tbody", "tfoot", "tr"], recursive=False):
@@ -218,16 +236,20 @@ def _iter_top_level_rows(table_tag: Tag) -> List[Tag]:
 
 def extract_table_grid(table_tag: Tag) -> Tuple[List[dict], int, int, List[dict]]:
     """
-    Build the full cell grid for *table_tag*, tracking occupied positions
-    so each cell gets correct ``(row, col)`` coordinates even when
-    rowspan/colspan is used.
+    Build the full cell grid for `table_tag`.
 
-    Returns ``(cells, n_rows, n_cols, footnotes)``.
+    Tracks occupied positions so each cell gets correct ``(row, col)``
+    coordinates even when rowspan/colspan is used.
 
     Each cell dict contains ``row``, ``col``, ``text``, ``is_header``, and
     optionally ``rowspan`` / ``colspan`` when greater than 1. Only the
     origin (top-left) cell of a span is emitted — cells merged into it are
     not duplicated.
+
+    Returns
+    -------
+    tuple
+        ``(cells, n_rows, n_cols, footnotes)``.
     """
     cells: List[dict] = []
     footnotes: List[dict] = []
@@ -308,8 +330,11 @@ def parse_title_abstract(soup: BeautifulSoup) -> tuple[str, str]:
     classification tags, or footnotes appended directly to the title text.
     ``_clean_title`` strips these before returning.
 
-    Returns a ``(title, abstract)`` tuple. Either value is an empty string
-    when the expected element cannot be found.
+    Returns
+    -------
+    tuple[str, str]
+        ``(title, abstract)``. Either value is an empty string when the
+        expected element cannot be found.
     """
     title_tag = soup.find("h1", class_="ltx_title_document")
     title = ""
@@ -334,7 +359,7 @@ def parse_title_abstract(soup: BeautifulSoup) -> tuple[str, str]:
 
 def tsv_writer(path: Path, fieldnames: list[str]) -> tuple:
     """
-    Open *path* for appending in TSV mode and return ``(file_handle, writer)``.
+    Open `path` for appending in TSV mode and return ``(file_handle, writer)``.
 
     Creates parent directories as needed. Writes the header row only when the
     file does not yet exist (i.e. on the very first append).
@@ -350,7 +375,8 @@ def tsv_writer(path: Path, fieldnames: list[str]) -> tuple:
 
 def write_tables_jsonl(records: List[dict], path: Path) -> None:
     """
-    Append *records* to a JSONL file at *path* (one JSON object per line).
+    Append `records` to a JSONL file at `path` (one JSON object per line).
+
     Creates parent directories as needed.
     """
     path.parent.mkdir(parents=True, exist_ok=True)
