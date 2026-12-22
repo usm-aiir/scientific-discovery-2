@@ -125,7 +125,8 @@ class EmbeddingWriter:
         images = vectors = 0
         dim = None
         for path in self.shards():
-            data = torch.load(path, map_location="cpu", weights_only=False)
+            # only the counts are needed, so leave the vectors on disk
+            data = torch.load(path, map_location="cpu", weights_only=False, mmap=True)
             images += len(data["doc_ids"])
             vectors += int(data["offsets"][-1])
             if data["vectors"].numel():
