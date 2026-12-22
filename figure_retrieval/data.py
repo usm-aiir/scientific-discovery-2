@@ -23,7 +23,7 @@ PngImagePlugin.MAX_TEXT_CHUNK = 200 * 1024 * 1024
 ImageFile.LOAD_TRUNCATED_IMAGES = True
 
 # The model's image processor fails on very thin images (e.g. divider lines saved
-# as figures). Those are padded with white up to this width/height ratio.
+# as figures). Those are padded with white up to this ratio of long side to short side.
 MAX_ASPECT_RATIO = 100
 
 
