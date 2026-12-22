@@ -27,7 +27,7 @@ def load_colqwen(source, device_map, four_bit=False):
     vidore/colqwen2.5-v0.2 is itself a LoRA adapter on colqwen2.5-base; loading
     attaches it, and fine-tuning keeps training that same adapter.
     """
-    from colpali_engine.models import ColQwen2_5, ColQwen2_5_Processor
+    from .colqwen import ColQwen2_5, ColQwen2_5_Processor
 
     options = {"torch_dtype": torch.bfloat16, "device_map": device_map}
     if four_bit:
@@ -49,7 +49,7 @@ def set_query_prefix(processor, prefix):
     """
     Put the same prefix before every question in training and search.
 
-    Newer colpali_engine versions changed the default prefix from "Query: " to "",
+    The processor's own default is "", but the model was trained with "Query: ",
     so it is always set here. Questions become prefix + question + 10 padding tokens.
     """
     processor.query_prefix = prefix

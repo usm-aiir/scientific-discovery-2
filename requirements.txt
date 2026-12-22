@@ -1,5 +1,5 @@
-# The live system and the experiments. torch stays below 2.14 because colpali-engine
-# (figure retrieval) does not support 2.14 yet. It also keeps peft below 0.21.
+# The live system and the experiments. torch, torchvision and peft have newer versions; check
+# that the results stay the same on the GPUs before raising them.
 # The other versions are the latest that work together on Python 3.14.
 torch==2.13.0
 transformers==5.27.1
@@ -17,7 +17,6 @@ accelerate==1.16.0
 bitsandbytes==0.51.0
 
 # Figure retrieval (ColQwen2.5) and text retrieval (Sentence-BERT).
-colpali-engine==0.3.18
 peft==0.20.0
 sentence-transformers==6.3.0
 datasets==5.2.0
