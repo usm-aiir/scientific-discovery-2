@@ -4,8 +4,10 @@ Reading both together is slower but more precise than the first search, which is
 sees the top 10. It is BGE-reranker fine-tuned on our table questions (model/reranker).
 """
 
+from functools import partial
 from pathlib import Path
 
+from shared.devices import map_on_devices
 from table_retrieval.data import resolve_device
 from .index import table_text
 
@@ -18,6 +20,19 @@ BASE_MODEL = "BAAI/bge-reranker-v2-m3"
 BASE_REVISION = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
 CANDIDATE_COUNT = 10
 MAX_LENGTH = 2048
+
+
+def reranker_settings(model, batch_size=2):
+    """What identifies the reranker's scores; saved with the results."""
+    return {
+        "model": str(model),
+        "revision": BASE_REVISION if model == BASE_MODEL else None,
+        "candidate_count": CANDIDATE_COUNT,
+        "max_length": MAX_LENGTH,
+        "batch_size": batch_size,
+        "dtype": "float32",
+        "score": "cross-encoder logit",
+    }
 
 
 class TableReranker:
@@ -43,15 +58,7 @@ class TableReranker:
             .to(self.device)
             .eval()
         )
-        self.provenance = {
-            "model": str(model),
-            "revision": revision,
-            "candidate_count": CANDIDATE_COUNT,
-            "max_length": MAX_LENGTH,
-            "batch_size": batch_size,
-            "dtype": "float32",
-            "score": "cross-encoder logit",
-        }
+        self.provenance = reranker_settings(model, batch_size)
 
     def rank(self, query, hits, corpus):
         """Return (table ID, logit), preserving fusion order when scores tie."""
@@ -85,3 +92,40 @@ class TableReranker:
                     raise ValueError("Expected one finite reranker score per table.")
                 scores.extend(values.cpu().tolist())
         return sorted(zip(ids, scores), key=lambda hit: -hit[1])
+
+
+def _rank(reranker, work):
+    return reranker.rank(*work)
+
+
+def rank_all(questions, corpus, devices, *, model=DEFAULT_MODEL, batch_size=2):
+    """
+    Rerank the candidates of many questions, sharing the questions between devices.
+
+    Parameters
+    ----------
+    questions : list of tuple
+        (query, hits) pairs, as for TableReranker.rank.
+    corpus : dict
+        {table ID: table}.
+    devices : list of str
+        From shared.devices.pick_devices.
+    model, batch_size : optional
+        As for TableReranker.
+
+    Returns
+    -------
+    iterator of list
+        What TableReranker.rank returns, in the order of the questions.
+    """
+    # Send each question only its own candidate tables.
+    work = [
+        (
+            query,
+            hits,
+            {uid: corpus[uid] for uid, _ in hits[:CANDIDATE_COUNT] if uid in corpus},
+        )
+        for query, hits in questions
+    ]
+    load = partial(TableReranker, model=model, batch_size=batch_size)
+    return map_on_devices(load, _rank, work, devices)

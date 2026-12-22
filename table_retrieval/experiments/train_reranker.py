@@ -19,9 +19,10 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from shared.devices import GB, pick_devices
 from table_retrieval.data import check_id, write_json
 from table_retrieval.tables.reranker import (CANDIDATE_COUNT, BASE_MODEL, BASE_REVISION,
-                                                  MAX_LENGTH, TableReranker)
+                                                  MAX_LENGTH, rank_all)
 from table_retrieval.data import load_queries, write_run
 from table_retrieval.metrics import score_run
 from table_retrieval.tables.index import table_text
@@ -92,10 +93,14 @@ def search_split(pipeline, queries, depth):
     return hits
 
 
-def rerank_split(reranker, queries, fusion, corpus):
-    """Reorder each question's fusion Top-10 with a reranker."""
-    return {check_id(q['query_id']): reranker.rank(q['query'], fusion[check_id(q['query_id'])], corpus)
-            for q in queries}
+def rerank_split(args, model, queries, fusion, corpus):
+    """Reorder each question's fusion Top-10 with a reranker, on --device or all free GPUs."""
+    ids = [check_id(q['query_id']) for q in queries]
+    # The reranker needs about 6 GB: its weights and one batch of long tables.
+    devices = pick_devices(None if args.device == 'auto' else [args.device], 6 * GB)
+    rankings = rank_all([(q['query'], fusion[qid]) for q, qid in zip(queries, ids)], corpus, devices,
+                        model=model, batch_size=args.eval_batch_size)
+    return dict(zip(ids, rankings))
 
 
 def score(run_dir, name, rankings, qrels_path, query_ids):
@@ -186,10 +191,9 @@ def train(args, groups, corpus, val, run_dir, metrics):
         checkpoint = args.output / f'epoch_{epoch}'
         model.save_pretrained(checkpoint)
         tokenizer.save_pretrained(checkpoint)
-        reranker = TableReranker(device, model=str(checkpoint), batch_size=args.eval_batch_size)
         result = score(run_dir, f'val_reranker_epoch{epoch}',
-                       rerank_split(reranker, queries_val, fusion_val, corpus_), qrels_val, ids_val)
-        del reranker
+                       rerank_split(args, str(checkpoint), queries_val, fusion_val, corpus_),
+                       qrels_val, ids_val)
         history.append({'epoch': epoch, **result})
         print(f'  Val after epoch {epoch}: nDCG@5={result["ndcg@5"]:.4f} '
               f'Recall@5={result["recall@5"]:.4f} MRR={result["mrr"]:.4f}', flush=True)
@@ -263,7 +267,6 @@ def main(argv=None):
 
     # 2. Baseline: fusion alone and the pretrained reranker.
     metrics = {}
-    pretrained = TableReranker(args.device, model=BASE_MODEL, batch_size=args.eval_batch_size)
     for split in splits[1:]:
         qrels = paths[split][1]
         metrics[f'{split.lower()}_fusion'] = score(run_dir, f'{split.lower()}_fusion',
@@ -271,9 +274,8 @@ def main(argv=None):
         print(f'Reranking {split} with the pretrained reranker...', flush=True)
         metrics[f'{split.lower()}_reranker_pretrained'] = score(
             run_dir, f'{split.lower()}_reranker_pretrained',
-            rerank_split(pretrained, queries[split], fusion[split], corpus), qrels, ids[split])
+            rerank_split(args, BASE_MODEL, queries[split], fusion[split], corpus), qrels, ids[split])
         save_progress(args.output / 'metrics.json', metrics)
-    del pretrained
     torch.cuda.empty_cache()
     print_summary(metrics)
 
@@ -285,11 +287,11 @@ def main(argv=None):
                  (queries['Val'], paths['Val'][1], ids['Val'], fusion['Val'], corpus), run_dir, metrics)
 
     # 4. Final scores with the best checkpoint.
-    tuned = TableReranker(args.device, model=str(best), batch_size=args.eval_batch_size)
     for split in splits[1:]:
         metrics[f'{split.lower()}_reranker_finetuned'] = score(
             run_dir, f'{split.lower()}_reranker_finetuned',
-            rerank_split(tuned, queries[split], fusion[split], corpus), paths[split][1], ids[split])
+            rerank_split(args, str(best), queries[split], fusion[split], corpus), paths[split][1],
+            ids[split])
     save_progress(args.output / 'metrics.json', metrics)
     print(f'Best checkpoint: {best}   All numbers: {args.output / "metrics.json"}')
     print_summary(metrics)
