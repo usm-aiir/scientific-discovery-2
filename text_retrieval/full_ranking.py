@@ -1,6 +1,7 @@
-"""Run the whole text experiment with one command: rank the corpus with the pretrained model,
-fine-tune it on Train (best checkpoint by Val), rank again with the fine-tuned model, and
-compare the two on Test.
+"""Run the whole text experiment with one command.
+
+Rank the corpus with the pretrained model, fine-tune it on Train (best checkpoint by Val),
+rank again with the fine-tuned model, and compare the two on Test.
 
     CUDA_VISIBLE_DEVICES=0 python -m text_retrieval.full_ranking --task paragraph
     CUDA_VISIBLE_DEVICES=0 python -m text_retrieval.full_ranking --task figure

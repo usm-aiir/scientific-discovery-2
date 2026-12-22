@@ -21,8 +21,9 @@ from . import data  # noqa: F401  (sets HF_HOME before sentence_transformers loa
 
 def cache_folder(cache_dir, model_name, corpus_name, precision):
     """
-    The vector-cache folder of one model and corpus, e.g.
-    emb_sentence-transformers_all-mpnet-base-v2__paragraph_len384__fp16.
+    Return the vector-cache folder of one model and corpus.
+
+    For example emb_sentence-transformers_all-mpnet-base-v2__paragraph_len384__fp16.
     router/settings.json points at one of these names, so keep the rule.
     """
     safe = re.sub(r"[^A-Za-z0-9._-]+", "_", f"{model_name}__{corpus_name}__{precision}")
@@ -30,7 +31,7 @@ def cache_folder(cache_dir, model_name, corpus_name, precision):
 
 
 def model_label(model_dir):
-    """A trained model's cache label: its path and save time, so a retrained model never reuses old vectors."""
+    """Return a trained model's cache label: its path and save time, so a retrained model never reuses old vectors."""
     stamp = int(
         max(f.stat().st_mtime for f in Path(model_dir).rglob("*") if f.is_file())
     )
@@ -39,11 +40,17 @@ def model_label(model_dir):
 
 def encode_corpus_chunked(encode_docs, texts, ids, folder, chunk_size, batch_size):
     """
-    Encode the corpus chunk by chunk, saving each chunk (float16, normalized) as soon as
-    it is done. Only one chunk is in memory at a time, and chunks already on disk are
-    skipped, so a stopped run continues. Returns the chunk files in corpus order.
+    Encode the corpus chunk by chunk, saving each chunk as soon as it is done.
+
+    Chunks are float16 and normalized. Only one chunk is in memory at a time, and chunks
+    already on disk are skipped, so a stopped run continues.
 
     Cache folder: meta.json ({"n", "chunk_size"}), ids.npy, chunk_00000.npy, ...
+
+    Returns
+    -------
+    list of Path
+        The chunk files in corpus order.
     """
     folder.mkdir(parents=True, exist_ok=True)
     meta_file, ids_file = folder / "meta.json", folder / "ids.npy"
@@ -114,9 +121,15 @@ def chunked_search(q_emb, chunk_files, top_k, device, query_block=512):
 @torch.no_grad()
 def full_rank(model_path, label, ids, texts, queries, args, device):
     """
-    Rank the whole corpus for every question: encode the corpus (or reuse the cache
-    named by label), encode the questions, keep the top args.top_k.
-    Returns {qid: [(doc_id, score), ...]} best first.
+    Rank the whole corpus for every question.
+
+    Encodes the corpus (or reuses the cache named by label), encodes the questions
+    and keeps the top args.top_k.
+
+    Returns
+    -------
+    dict
+        {qid: [(doc_id, score), ...]} best first.
     """
     from sentence_transformers import SentenceTransformer
 
@@ -176,13 +189,27 @@ def evaluate_run(run, qrels, k=10, p_k=5, rel_threshold=1):
     """
     Mean scores of a run, and each question's nDCG@k.
 
-    run: {qid: [(doc_id, score), ...]} best first. A document is relevant at grade >= rel_threshold.
       ndcg@k      graded; the ideal is the best order of all labeled documents of the question
       mrr         1 / rank of the first relevant document
       recall@k    share of relevant documents in the top k (also recall@100)
       p@p_k       share of the top p_k that is relevant
     Questions with no relevant document are left out.
-    Returns (means, {qid: ndcg@k}).
+
+    Parameters
+    ----------
+    run : dict
+        {qid: [(doc_id, score), ...]} best first.
+    qrels : dict
+        {qid: {doc_id: grade}}.
+    k, p_k : int, optional
+        Cutoffs of the scores above.
+    rel_threshold : int, optional
+        A document is relevant at grade >= rel_threshold.
+
+    Returns
+    -------
+    tuple of dict
+        (means, {qid: ndcg@k}).
     """
     rows, per_query = defaultdict(list), {}
     for qid, labels in qrels.items():

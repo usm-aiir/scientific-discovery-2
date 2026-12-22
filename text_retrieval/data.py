@@ -95,13 +95,18 @@ MAX_FIG_REFS = 5  # citing paragraphs kept per figure (the caption comes first)
 
 def iter_items(data):
     """
-    Yield (doc_id, text, has_references) for every document in one paper's JSON file.
+    Yield every document in one paper's JSON file.
 
-      paragraph file: {"paragraphs": {"2504.00001_1": text, ...}}       has_references is None
+      paragraph file: {"paragraphs": {"2504.00001_1": text, ...}}
       figure file:    {"figures": [{"figure_id", "caption", "sub_caption", "image_id"}, ...],
                        "figure_references": {"Figure 1": [paragraph, ...]}}
     A figure's text is its caption (and panel caption) plus up to MAX_FIG_REFS citing
     paragraphs. Figures without an image_id have no image on disk and are skipped.
+
+    Yields
+    ------
+    tuple
+        (doc_id, text, has_references); has_references is None in a paragraph file.
     """
     if isinstance(data, dict) and isinstance(data.get("figures"), list):
         refs_by_figure = data.get("figure_references") or {}
@@ -129,9 +134,15 @@ def iter_items(data):
 
 def read_corpus(sources):
     """
-    Read every *.json under the given folders and return (ids, texts), one entry per
-    document. If an id appears twice, the longer text is kept (for a figure, usually
-    the copy that has citing paragraphs).
+    Read every *.json under the given folders, one entry per document.
+
+    If an id appears twice, the longer text is kept (for a figure, usually the copy
+    that has citing paragraphs).
+
+    Returns
+    -------
+    tuple of list
+        (ids, texts).
     """
     files = []
     for src in sources:

@@ -100,10 +100,12 @@ def to_dataset(rows):
 
 class PoolNDCGEvaluator(SentenceEvaluator):
     """
-    Validation during training: rank each Val question against a fixed pool (every
-    labeled Val document plus n_distractors random corpus documents) and return nDCG@k.
-    Ranking the whole corpus at every check would take too long. The trainer adds
-    "eval_" in front, so the metric to pick the best checkpoint is "eval_<name>_ndcg@<k>".
+    Validation during training: rank each Val question against a fixed pool.
+
+    The pool is every labeled Val document plus n_distractors random corpus documents, and
+    the score is nDCG@k. Ranking the whole corpus at every check would take too long. The
+    trainer adds "eval_" in front, so the metric to pick the best checkpoint is
+    "eval_<name>_ndcg@<k>".
     """
 
     def __init__(
