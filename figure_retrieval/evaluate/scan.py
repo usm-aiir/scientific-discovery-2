@@ -459,9 +459,7 @@ def main():
         f"({stats['skipped_batch_images']} images never scored)"
     )
     if stats["failed_images"] or stats["skipped_batches"]:
-        print(
-            "  [WARN] Part of the corpus was never scored, so the scores may be off."
-        )
+        print("  [WARN] Part of the corpus was never scored, so the scores may be off.")
 
     # --- run files
     panels_path = os.path.splitext(args.output)[0] + ".panels.trec"

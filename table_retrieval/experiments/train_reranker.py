@@ -44,8 +44,8 @@ TABLE_QRELS = Path(os.environ.get('TABLE_QRELS_DIR', netstore() / 'scidis_revise
 
 def hm(seconds):
     """Format seconds as 1h05m."""
-    minutes = int(seconds // 60)
-    return f'{minutes // 60}h{minutes % 60:02d}m'
+    hours, minutes = divmod(int(seconds // 60), 60)
+    return f'{hours}h{minutes:02d}m'
 
 
 def save_progress(path, value):

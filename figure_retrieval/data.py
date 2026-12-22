@@ -123,13 +123,7 @@ def collapse_to_figures(ranked):
             if fig not in best or score > best[fig]:
                 best[fig] = score
         return [(score, fig) for fig, score in best.items()]
-    seen, out = set(), []
-    for doc_id in ranked:
-        fig = parent_figure_id(doc_id)
-        if fig not in seen:
-            seen.add(fig)
-            out.append(fig)
-    return out
+    return list(dict.fromkeys(map(parent_figure_id, ranked)))
 
 
 def check_coverage(qrels, corpus_ids, label="labels", require_all=False):

@@ -486,8 +486,8 @@ def make_trainable(model, args, has_pretrained_adapter):
 
 
 def hours_minutes(seconds):
-    minutes = int(seconds // 60)
-    return f"{minutes // 60}h{minutes % 60:02d}m"
+    hours, minutes = divmod(int(seconds // 60), 60)
+    return f"{hours}h{minutes:02d}m"
 
 
 def main():

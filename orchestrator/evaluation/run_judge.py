@@ -13,6 +13,7 @@ import argparse
 import json
 import subprocess
 import time
+from collections import Counter
 from datetime import datetime, timezone
 from pathlib import Path
 
@@ -89,7 +90,7 @@ def main(argv=None):
         (args.output / "protocol.json").write_text(json.dumps(protocol, indent=2))
 
     judge = RelevanceJudge(args.model, args.device)
-    per_type, start, n_items = {}, time.time(), 0
+    per_type, start, n_items = Counter(), time.time(), 0
     with (
         (args.judge_set / "packages.jsonl").open(encoding="utf-8") as source,
         out_file.open("a", encoding="utf-8") as out,
@@ -97,7 +98,7 @@ def main(argv=None):
         for line in source:
             record = json.loads(line)
             qtype = record["question_type"]
-            per_type[qtype] = per_type.get(qtype, 0) + 1
+            per_type[qtype] += 1
             if (args.limit and per_type[qtype] > args.limit) or record[
                 "query_id"
             ] in done:

@@ -244,7 +244,7 @@ def parse_decomposition(raw, question):
         raise ValueError(
             f'Expected {{"subqueries": [...]}} with 1 to {MAX_SUBQUERIES} entries'
         )
-    parsed, seen = [], set()
+    parsed = {}
     for sub in subs:
         if (
             not isinstance(sub, dict)
@@ -255,9 +255,8 @@ def parse_decomposition(raw, question):
                 "Each sub-question needs a source (table, figure, text) and a query"
             )
         query = check_query(sub["query"], question)
-        if query.lower() not in seen:
-            seen.add(query.lower())
-            parsed.append({"source": sub["source"], "query": query})
+        parsed.setdefault(query.lower(), {"source": sub["source"], "query": query})
+    parsed = list(parsed.values())
     check_coverage([s["query"] for s in parsed], question)
     return parsed
 
