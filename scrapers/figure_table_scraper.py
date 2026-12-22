@@ -105,7 +105,7 @@ log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Text + math + footnote extraction (shared by figures and tables)
+# Text + math extraction (shared by metadata and figures)
 # ---------------------------------------------------------------------------
 
 
