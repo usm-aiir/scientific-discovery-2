@@ -121,8 +121,10 @@ def load_data(data_dir: str, year: str, month: str) -> pd.DataFrame:
 
     # Collapse multiple reference paragraphs for the same figure into one string
     references_grouped = (
-        references.groupby(["paper_id", "figure_id"])["reference_text"]
-        .apply(lambda x: " | ".join(x.dropna().unique()))
+        references.dropna(subset=["reference_text"])
+        .drop_duplicates(["paper_id", "figure_id", "reference_text"])
+        .groupby(["paper_id", "figure_id"])["reference_text"]
+        .agg(" | ".join)
         .reset_index()
     )
 
