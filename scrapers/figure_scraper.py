@@ -38,6 +38,7 @@ from __future__ import annotations
 import csv
 import logging
 import re
+import sys
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -47,7 +48,9 @@ from urllib.parse import urljoin
 import requests
 from bs4 import BeautifulSoup
 
-from common import (
+# Lets the shared import work both from the repo root and when run directly.
+sys.path.append(str(Path(__file__).resolve().parents[1]))
+from scrapers.common import (
     download_image,
     extract_text_with_math,
     fetch_soup,
