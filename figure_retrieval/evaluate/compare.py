@@ -1,11 +1,11 @@
-"""Compare figure run files question by question, to see whether one model is really better.
+r"""Compare figure run files question by question, to see whether one model is really better.
 
 It prints each run's mean scores and a paired t-test, writes a CSV with one row per
 question, counts how many questions got better or worse, and breaks nDCG@10 down by
 question difficulty.
 
     python -m figure_retrieval.evaluate.compare          # the four runs of evaluate/run_2x2.sh
-    python -m figure_retrieval.evaluate.compare --run base=runs_2x2_Val/base_4bit.trec \\
+    python -m figure_retrieval.evaluate.compare --run base=runs_2x2_Val/base_4bit.trec \
         --run lr1e5=runs_lr1e5/finetuned_4bit.trec --baseline base --challenger lr1e5
 
 Relative --run, --qrels and --queries paths start at --data_dir.

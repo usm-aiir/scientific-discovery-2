@@ -1,4 +1,4 @@
-"""Fine-tune ColQwen2.5 to find the figures that answer a question.
+r"""Fine-tune ColQwen2.5 to find the figures that answer a question.
 
 Training uses (question, relevant figure) pairs from the labels. Each question should score
 its own figure above every other image in the batch, including "hard negatives": other
@@ -7,9 +7,9 @@ after every epoch, and the best version is saved in <output_dir>/best_adapter.
 
 Usually started through train/train.sh. Directly, on 4 GPUs (--train_batch_size is the
 total over all GPUs):
-    torchrun --standalone --nproc_per_node=4 -m figure_retrieval.train.train \\
-        --train_json Train_Figure.json --train_qrels Train_Figure_qrels.tsv \\
-        --val_json Val_Figure.json --val_qrels Val_Figure_qrels.tsv \\
+    torchrun --standalone --nproc_per_node=4 -m figure_retrieval.train.train \
+        --train_json Train_Figure.json --train_qrels Train_Figure_qrels.tsv \
+        --val_json Val_Figure.json --val_qrels Val_Figure_qrels.tsv \
         --val_distractors 3000 --output_dir <new folder>
 Add --eval_only to score the model without training.
 """
@@ -244,10 +244,12 @@ def drop_unreadable_pairs(dataset, doc_index, rank=0, world=1):
 
 class HardNegativeSampler:
     """
-    Picks k extra negatives for a question: figures from the same paper as its
-    positive that are not labeled relevant, and (unless allow_siblings) not
-    another panel of the positive figure. If the paper has too few, random
-    figures from other papers fill up, so every batch has the same shape.
+    Picks k extra negatives for a question.
+
+    They are figures from the same paper as its positive that are not labeled
+    relevant, and (unless allow_siblings) not another panel of the positive figure.
+    If the paper has too few, random figures from other papers fill up, so every
+    batch has the same shape.
     """
 
     def __init__(self, image_ids, qrels, k, seed=0, allow_siblings=False):
@@ -300,9 +302,11 @@ class HardNegativeSampler:
 
 class Collator:
     """
-    Builds one batch: the questions, then the images (the B positives first, so
-    image i belongs to question i, then the hard negatives). Images and questions
-    are split into chunks for the GradCache step. Runs in data-loading workers.
+    Builds one batch: the questions, then the images.
+
+    The B positives come first, so image i belongs to question i, then the hard
+    negatives. Images and questions are split into chunks for the GradCache step.
+    Runs in data-loading workers.
     """
 
     def __init__(

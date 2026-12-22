@@ -129,7 +129,12 @@ def check_coverage(qrels, corpus_ids, label="labels", require_all=False):
     Print how many relevant figures are in the corpus (as a whole figure or a panel).
 
     A figure that is missing can never be found, which quietly lowers every score.
-    With require_all=True a missing figure stops the run. Returns (found, relevant).
+    With require_all=True a missing figure stops the run.
+
+    Returns
+    -------
+    tuple of int
+        (found, relevant).
     """
     corpus = {parent_figure_id(d) for d in corpus_ids}
     relevant = {d for docs in qrels.values() for d, grade in docs.items() if grade > 0}

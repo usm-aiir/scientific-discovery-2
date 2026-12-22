@@ -1,4 +1,4 @@
-"""Score every image in the corpus for a set of questions and write a run file.
+r"""Score every image in the corpus for a set of questions and write a run file.
 
 Use it to measure a model (base ColQwen2.5 or a fine-tuned adapter) on Val or Test. Images
 are read in batches and only the best --top_k images per question are kept, so memory stays small
@@ -7,7 +7,7 @@ figure, as in the labels) and <output without its extension>.panels.trec with th
 the scores; --save_embeddings keeps every image's vectors, which search.py turns into the
 live index.
 
-    python -m figure_retrieval.evaluate.scan --query_json Val_Figure.json \\
+    python -m figure_retrieval.evaluate.scan --query_json Val_Figure.json \
         --qrels Val_Figure_qrels.tsv --lora_adapter <run>/best_adapter --output val.trec
 
 On several GPUs each one takes a share of the images:

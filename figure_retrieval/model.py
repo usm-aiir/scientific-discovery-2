@@ -64,7 +64,7 @@ def save_adapter_settings(adapter_dir, **settings):
 
 
 def load_adapter_settings(adapter_dir):
-    """The settings saved with an adapter, or {} if there are none."""
+    """Return the settings saved with an adapter, or {} if there are none."""
     path = os.path.join(adapter_dir or "", ADAPTER_SETTINGS)
     if not adapter_dir or not os.path.exists(path):
         return {}
@@ -152,8 +152,14 @@ class RunningTopK:
 
 def setup_distributed(timeout_hours=12):
     """
-    Start multi-GPU mode when launched with torchrun. Returns (rank, world, local_rank);
-    (0, 1, 0) for a plain python run. The long timeout lets fast GPUs wait for slow ones.
+    Start multi-GPU mode when launched with torchrun.
+
+    The long timeout lets fast GPUs wait for slow ones.
+
+    Returns
+    -------
+    tuple of int
+        (rank, world, local_rank); (0, 1, 0) for a plain python run.
     """
     world = int(os.environ.get("WORLD_SIZE", "1"))
     if world <= 1:

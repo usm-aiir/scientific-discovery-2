@@ -29,7 +29,7 @@ def maxsim_scores(q, d, doc_chunk=32):
 
 def false_negative_mask(qids, docids, qrels, device):
     """
-    True where image j is relevant to question i but is not its own positive (column i).
+    Mark where image j is relevant to question i but is not its own positive (column i).
 
     Those images must not count as wrong answers. A panel counts as relevant when
     its whole figure is.
@@ -52,11 +52,30 @@ def contrastive_loss(
     """
     InfoNCE loss from questions to images.
 
-    q: (B, Lq, D); d: (N, Ld, D) where the first B images are the positives
-    (image i belongs to question i) and the rest are hard negatives.
-    normalize_scores divides each question's scores by its token count (then use a
-    small temperature, e.g. 0.02-0.05). d2q_weight > 0 adds the image-to-question
-    direction; it is off by default because MaxSim grows with question length.
+    Parameters
+    ----------
+    q : torch.Tensor
+        Question embeddings, (B, Lq, D).
+    d : torch.Tensor
+        Image embeddings, (N, Ld, D), where the first B images are the positives
+        (image i belongs to question i) and the rest are hard negatives.
+    qids, docids : list of str
+        Ids of the questions and images, in the same order.
+    qrels : dict
+        {query_id: {figure_id: grade}}.
+    temperature : float, optional
+        Divides the scores before the loss.
+    normalize_scores : bool, optional
+        Divide each question's scores by its token count (then use a small
+        temperature, e.g. 0.02-0.05).
+    d2q_weight : float, optional
+        Above 0, adds the image-to-question direction; it is off by default because
+        MaxSim grows with question length.
+
+    Returns
+    -------
+    torch.Tensor
+        The loss.
     """
     B = q.shape[0]
     scores = maxsim_scores(q, d)

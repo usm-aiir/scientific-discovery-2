@@ -211,8 +211,10 @@ def _figure_metadata(image_path, paper_id, cache):
 
 class FigureSearcher:
     """
-    Router-facing figure search. Ranks whole figures: a figure's score is its best
-    image (whole figure or panel), so item ids match the whole-figure qrels.
+    Router-facing figure search.
+
+    Ranks whole figures: a figure's score is its best image (whole figure or panel),
+    so item ids match the whole-figure qrels.
     """
 
     def __init__(
@@ -282,7 +284,7 @@ class FigureSearcher:
         }
 
     def _figures(self, q, top_k):
-        """The top_k figures for an encoded query: [(figure_id, {"score", "images"}), ...]."""
+        """Return the top_k figures for an encoded query: [(figure_id, {"score", "images"}), ...]."""
         scores = self.index.scores(q)
         n = min(max(self.candidates, top_k), len(self.index))
         while True:  # panels merge into figures: widen until top_k figures are found

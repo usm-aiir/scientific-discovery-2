@@ -43,11 +43,22 @@ def reciprocal_rank(ranked, labels):
 def evaluate_run(run, qrels, k_list=(10,)):
     """
     Mean scores over the questions that have at least one relevant figure.
+
     Questions missing from the run are left out of the means, with a warning.
 
-    run:   {query_id: [ids best first]} (figures or panels)
-    qrels: {query_id: {figure_id: grade}} (whole figures only)
-    Returns {"ndcg@10": ..., "recall@10": ..., "mrr": ...}.
+    Parameters
+    ----------
+    run : dict
+        {query_id: [ids best first]} (figures or panels).
+    qrels : dict
+        {query_id: {figure_id: grade}} (whole figures only).
+    k_list : tuple of int, optional
+        Cutoffs for nDCG and recall.
+
+    Returns
+    -------
+    dict
+        {"ndcg@10": ..., "recall@10": ..., "mrr": ...}.
     """
     panels = sorted(
         {d for docs in qrels.values() for d in docs if parent_figure_id(d) != d}
