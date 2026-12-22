@@ -306,7 +306,9 @@ def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
         for para in soup.find_all("p", class_="ltx_p")
         if para.find_parent("figure") is None
     ]
-    body_texts = list(dict.fromkeys(body_texts))
+    # Look for the word once per paragraph, not once per item: few paragraphs have it.
+    has_label = re.compile(r"\bfig", re.IGNORECASE)
+    body_texts = [t for t in dict.fromkeys(body_texts) if has_label.search(t)]
     for fig_num in figure_numbers:
         key = f"Figure {fig_num}"
         pattern = re.compile(
@@ -551,7 +553,9 @@ def parse_table_references(soup: BeautifulSoup) -> Dict[int, List[str]]:
         for para in soup.find_all("p", class_="ltx_p")
         if para.find_parent("figure") is None
     ]
-    body_texts = list(dict.fromkeys(body_texts))
+    # Look for the word once per paragraph, not once per item: few paragraphs have it.
+    has_label = re.compile(r"\bTab", re.IGNORECASE)
+    body_texts = [t for t in dict.fromkeys(body_texts) if has_label.search(t)]
     for table_num in table_numbers:
         pattern = re.compile(
             rf"\bTab(?:le|\.)?\s*{table_num}(?:[a-z]|\([a-z]\)|-[a-z])?\b",

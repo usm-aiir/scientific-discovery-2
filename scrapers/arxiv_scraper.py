@@ -514,7 +514,11 @@ def _build_reference_map(
     dict
         {"<label> N": [paragraph_text, ...]}.
     """
-    body_paragraphs = list(dict.fromkeys(body_paragraphs))
+    # Look for the word once per paragraph, not once per item: few paragraphs have it.
+    has_label = re.compile(rf"\b{abbrev_pattern}", re.IGNORECASE)
+    body_paragraphs = [
+        text for text in dict.fromkeys(body_paragraphs) if has_label.search(text)
+    ]
     references: dict = {f"{label} {item_id}": [] for item_id in item_ids}
     for item_id in item_ids:
         key = f"{label} {item_id}"

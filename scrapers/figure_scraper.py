@@ -247,7 +247,9 @@ def parse_figure_references(soup: BeautifulSoup) -> dict[str, list[str]]:
         for para in soup.find_all("p", class_="ltx_p")
         if para.find_parent("figure") is None
     ]
-    body_texts = list(dict.fromkeys(body_texts))
+    # Look for the word once per paragraph, not once per item: few paragraphs have it.
+    has_label = re.compile(r"\bfig", re.IGNORECASE)
+    body_texts = [t for t in dict.fromkeys(body_texts) if has_label.search(t)]
     for fig_num in figure_numbers:
         key = f"Figure {fig_num}"
         pattern = re.compile(

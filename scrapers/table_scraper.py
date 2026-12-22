@@ -578,7 +578,9 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
         for para in soup.find_all("p", class_="ltx_p")
         if para.find_parent("figure") is None
     ]
-    body_texts = list(dict.fromkeys(body_texts))
+    # Look for the word once per paragraph, not once per item: few paragraphs have it.
+    has_label = re.compile(r"\bTab", re.IGNORECASE)
+    body_texts = [t for t in dict.fromkeys(body_texts) if has_label.search(t)]
 
     for label in table_labels:
         pattern = re.compile(
