@@ -96,8 +96,6 @@ Imported::
     write_tables_jsonl(table_records, output_dir / "tables" / f"{year}_{month}.jsonl")
 """
 
-from __future__ import annotations
-
 import csv
 import json
 import logging

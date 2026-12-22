@@ -33,8 +33,6 @@ Examples
     python figure_scraper.py 24 10   # scrapes all of October 2024
 """
 
-from __future__ import annotations
-
 import csv
 import logging
 import re
@@ -170,7 +168,6 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
                     ]
                 else:
                     panel_sub_ids = [chr(ord("a") + i) for i in range(len(panels))]
-                    panel_captions = ["" for _ in panels]
             else:
                 panel_sub_ids = []
                 for sub in panel_captions:
@@ -189,15 +186,11 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
                 rows.append(
                     {
                         "figure_id": fig_id,
-                        "sub_id": panel_sub_ids[idx]
-                        if idx < len(panel_sub_ids)
-                        else None,
+                        "sub_id": panel_sub_ids[idx],
                         "html_id": panel.get("id", wrapper_html_id),
                         "source": img_src,
                         "caption": outer_caption,
-                        "sub_caption": panel_captions[idx]
-                        if idx < len(panel_captions)
-                        else "",
+                        "sub_caption": panel_captions[idx],
                     }
                 )
         else:
@@ -244,7 +237,6 @@ def parse_figure_references(soup: BeautifulSoup) -> dict[str, list[str]]:
         match = re.search(r"\bFigure\s+(\d+)", caption, re.IGNORECASE)
         fig_num = match.group(1) if match else str(seq_idx)
         figure_numbers.append(fig_num)
-        references[f"Figure {fig_num}"] = []
 
     if not figure_numbers:
         return references

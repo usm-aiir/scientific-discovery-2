@@ -63,8 +63,6 @@ only to references/*.tsv (item_type == "table"). Their item_id is the
 table_id, which links a JSONL row to its caption/reference rows.
 """
 
-from __future__ import annotations
-
 import logging
 import re
 import sys
@@ -196,7 +194,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
     List[dict]
         One record per figure (or per sub-panel, for multi-part figures like
         Figure 3(a)/(b)). Each record:
-        {figure_id, sub_id, source, caption, sub_caption, footnotes}
+        {figure_id, sub_id, source, caption, sub_caption}
     """
     rows: List[dict] = []
     sequential_idx = 0
@@ -209,7 +207,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
 
     for fig in top_level_figures:
         sequential_idx += 1
-        outer_caption, outer_footnotes = _outer_caption(fig)
+        outer_caption, _ = _outer_caption(fig)
 
         num_match = re.search(r"\bFigure\s+(\d+)", outer_caption, re.IGNORECASE)
         fig_id = int(num_match.group(1)) if num_match else sequential_idx
@@ -217,12 +215,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
         panels = fig.find_all("figure", class_="ltx_figure_panel")
 
         if panels:
-            panel_captions = []
-            panel_footnotes_list = []
-            for panel in panels:
-                sub_cap, sub_fns = _outer_caption(panel)
-                panel_captions.append(sub_cap)
-                panel_footnotes_list.append(sub_fns)
+            panel_captions = [_outer_caption(panel)[0] for panel in panels]
 
             if all(c == "" for c in panel_captions):
                 sub_parts = split_subcaptions(outer_caption)
@@ -235,7 +228,6 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                     ]
                 else:
                     panel_sub_ids = [chr(ord("a") + i) for i in range(len(panels))]
-                    panel_captions = ["" for _ in panels]
             else:
                 panel_sub_ids = []
                 for sub in panel_captions:
@@ -254,17 +246,8 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                     if img_tag and img_tag.get("src")
                     else None
                 )
-                sub_caption = panel_captions[idx] if idx < len(panel_captions) else ""
-                sub_id = (
-                    panel_sub_ids[idx]
-                    if idx < len(panel_sub_ids)
-                    else chr(ord("a") + idx)
-                )
-                fns = list(outer_footnotes)
-                fns.extend(
-                    panel_footnotes_list[idx] if idx < len(panel_footnotes_list) else []
-                )
-
+                sub_caption = panel_captions[idx]
+                sub_id = panel_sub_ids[idx]
                 rows.append(
                     {
                         "figure_id": fig_id,
@@ -272,7 +255,6 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                         "source": img_src,
                         "caption": outer_caption,
                         "sub_caption": sub_caption,
-                        "footnotes": fns,
                     }
                 )
         else:
@@ -289,7 +271,6 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                     "source": img_src,
                     "caption": outer_caption,
                     "sub_caption": None,
-                    "footnotes": outer_footnotes,
                 }
             )
 
@@ -316,7 +297,6 @@ def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
         match = re.search(r"\bFigure\s+(\d+)", caption, re.IGNORECASE)
         fig_num = match.group(1) if match else str(seq_idx)
         figure_numbers.append(fig_num)
-        references[f"Figure {fig_num}"] = []
 
     if not figure_numbers:
         return references
@@ -484,10 +464,10 @@ def _append_panel_records(
         if table_tag is None:
             continue
         cells, n_rows, n_cols, cell_footnotes = extract_table_grid(table_tag)
-        sub_id = panel_sub_ids[idx] if idx < len(panel_sub_ids) else chr(ord("a") + idx)
-        sub_caption = panel_captions[idx] if idx < len(panel_captions) else ""
+        sub_id = panel_sub_ids[idx]
+        sub_caption = panel_captions[idx]
         fns = list(outer_footnotes)
-        fns.extend(panel_footnotes_list[idx] if idx < len(panel_footnotes_list) else [])
+        fns.extend(panel_footnotes_list[idx])
         fns.extend(cell_footnotes)
 
         records.append(

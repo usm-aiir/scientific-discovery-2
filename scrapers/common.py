@@ -1,7 +1,5 @@
 """Helpers shared by the scrapers in this folder."""
 
-from __future__ import annotations
-
 import csv
 import json
 import logging

@@ -62,8 +62,6 @@ Examples
                                         # -> saved under 25_04/
 """
 
-from __future__ import annotations
-
 import argparse
 import json
 import logging
@@ -308,7 +306,6 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                     ]
                 else:
                     panel_sub_ids = [chr(ord("a") + i) for i in range(len(panels))]
-                    panel_captions = ["" for _ in panels]
             else:
                 panel_sub_ids = []
                 for sub in panel_captions:
@@ -325,14 +322,10 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
                 rows.append(
                     {
                         "figure_id": fig_id,
-                        "sub_id": panel_sub_ids[idx]
-                        if idx < len(panel_sub_ids)
-                        else None,
+                        "sub_id": panel_sub_ids[idx],
                         "source": urljoin(paper_url, img_tag["src"]),
                         "caption": outer_caption,
-                        "sub_caption": panel_captions[idx]
-                        if idx < len(panel_captions)
-                        else "",
+                        "sub_caption": panel_captions[idx],
                     }
                 )
         else:
@@ -420,7 +413,6 @@ def parse_tables(soup: BeautifulSoup) -> List[dict]:
                     ]
                 else:
                     panel_sub_ids = [chr(ord("a") + i) for i in range(len(panels))]
-                    panel_captions = ["" for _ in panels]
             else:
                 panel_sub_ids = []
                 for sub in panel_captions:
@@ -435,14 +427,10 @@ def parse_tables(soup: BeautifulSoup) -> List[dict]:
                 rows_out.append(
                     {
                         "table_id": table_id,
-                        "sub_id": panel_sub_ids[idx]
-                        if idx < len(panel_sub_ids)
-                        else None,
+                        "sub_id": panel_sub_ids[idx],
                         "rows": table_rows,
                         "caption": outer_caption,
-                        "sub_caption": panel_captions[idx]
-                        if idx < len(panel_captions)
-                        else "",
+                        "sub_caption": panel_captions[idx],
                     }
                 )
             continue
@@ -645,9 +633,6 @@ def _is_incomplete_fragment(text: str) -> bool:
     not recovered, only the prose around it is reunited.
     """
     text = text.strip()
-    if not text:
-        return True
-
     word_count = len(text.split())
     if word_count <= SHORT_FRAGMENT_MAX_WORDS:
         return True
@@ -656,8 +641,6 @@ def _is_incomplete_fragment(text: str) -> bool:
         return True
 
     stripped_tail = text.rstrip(_TRAILING_WRAP_CHARS)
-    if not stripped_tail:
-        return True
     if stripped_tail[-1] not in SENTENCE_END_CHARS:
         return True
 
