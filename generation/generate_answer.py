@@ -111,11 +111,7 @@ class AnswerWriter:
         import torch
         from transformers import AutoModelForImageTextToText, AutoProcessor
 
-        self.model_path, self.device, self.max_new_tokens = (
-            str(model_path),
-            device,
-            max_new_tokens,
-        )
+        self.model_path, self.max_new_tokens = str(model_path), max_new_tokens
         self.processor = AutoProcessor.from_pretrained(model_path)
         self.model = AutoModelForImageTextToText.from_pretrained(
             model_path,
