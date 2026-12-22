@@ -85,7 +85,6 @@ def evaluate(run_dir, data_dir=DEFAULT_DATA_DIR):
         )
     records = [
         {
-            "query_id": qid,
             "candidate_table_ids": [
                 table["table_id"] for table in by_id[qid]["tables"]
             ],

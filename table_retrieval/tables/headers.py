@@ -72,12 +72,9 @@ def extract_grid(table):
                 row=row_index,
                 col=column,
                 text=" ".join(cell_text(tag).split()),
-                is_header=tag.name == "th",
             )
             if colspan > 1:
                 cell["colspan"] = colspan
-            if rowspan > 1:
-                cell["rowspan"] = rowspan
             cells.append(cell)
             occupied.update(
                 (r, c)
@@ -96,14 +93,12 @@ def source_tables(path):
 
     soup = BeautifulSoup(Path(path).read_text(encoding="utf-8"), "html.parser")
     sources = []
-    for index, table in enumerate(soup.find_all("table")):
+    for table in soup.find_all("table"):
         if table.find_parent("table") is not None:
             continue
         cells, n_rows = extract_grid(table)
         if cells:
-            sources.append(
-                dict(index=index, html_id=table.get("id"), cells=cells, n_rows=n_rows)
-            )
+            sources.append(dict(cells=cells, n_rows=n_rows))
     return sources
 
 
@@ -113,10 +108,8 @@ def _cached_sources(path, modified, size):
     return source_tables(path)
 
 
-def load_table_sources(table_id, directory=None):
+def load_table_sources(table_id, directory):
     """Load the HTML tables of a table's paper, and the file path; ((), None) when there is no HTML."""
-    if directory is None:
-        return (), None
     paper = table_id.split("::", 1)[0].split("_", 1)[0]
     if not re.fullmatch(r"\d{4}\.\d{4,5}(?:v\d+)?", paper):
         return (), None
