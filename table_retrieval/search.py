@@ -1,8 +1,9 @@
 """Table search for one question: find the tables that best answer it. The router uses this.
 
 TableSearcher loads the saved index and the reranker once. BM25 and BGE-M3 each rank all tables,
-their lists are merged, and the reranker reorders the top 10 (tables/search.py). settings.json
-says which index to load and how many tables to return.
+their lists are merged, and the reranker reorders the top 10 (tables/search.py). For this command
+and run_batch, settings.json says which index to load and how many tables to return; the router
+uses its own router/settings.json.
 
     python -m table_retrieval.search "which model has the best F1 on SQuAD?"
 """

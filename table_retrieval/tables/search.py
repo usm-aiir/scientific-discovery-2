@@ -10,8 +10,8 @@ from pathlib import Path
 
 from table_retrieval.data import Candidate, digest, load_json, resolve_device
 
-# tables/index.py (numpy, torch) is imported inside the functions, so rescoring
-# saved runs with fuse() needs none of those libraries.
+# tables/index.py (numpy, torch) is imported inside the functions, so importing this
+# module, for example for fuse(), does not load those libraries.
 
 logger = logging.getLogger(__name__)
 
@@ -74,7 +74,7 @@ class RetrievalPipeline:
 
     @classmethod
     def from_index(cls, index_path, device_name="auto", *, rerank=False):
-        """Load an index folder (BM25 + BGE + the corpus it was built from)."""
+        """Load an index folder (BM25 + BGE) and the corpus file its prepared.json names."""
         from .index import load_search_backend, load_search_corpus
 
         if type(rerank) is not bool:
@@ -124,7 +124,7 @@ class RetrievalPipeline:
         hits = search_query(query.strip(), self.retriever, self.resources, depth)
         if self.reranker is not None:
             hits = self.reranker.rank(query.strip(), hits, self.corpus)[:top_k]
-        logger.debug("Fusion returned %d tables.", len(hits))
+        logger.debug("Table search returned %d tables.", len(hits))
         return [
             Candidate(uid, self.corpus.get(uid), rank, float(score))
             for rank, (uid, score) in enumerate(hits, 1)

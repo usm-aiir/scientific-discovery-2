@@ -11,7 +11,8 @@ import json
 import re
 from pathlib import Path
 
-# Behrooz's table dataset (corpus, questions and labels). Experiments read it by default.
+# Behrooz's table dataset (corpus, questions and labels). The default for evaluate.py and
+# the experiments, except train_reranker.py, which uses the revised questions and labels.
 DEFAULT_DATA_DIR = Path(
     "/mnt/netstore1_home/behrooz.mansouri/SciDis/tableGen/table_query_output_v2"
 )

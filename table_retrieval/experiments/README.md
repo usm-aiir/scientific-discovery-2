@@ -48,7 +48,7 @@ This builds the index and scores it on Val and Test, without the reranker.
 
 ## Data
 
-All scripts read `/mnt/netstore1_home/behrooz.mansouri/SciDis/tableGen/table_query_output_v2/`:
+All scripts except `train_reranker.py`, which uses the revised questions and labels, read `/mnt/netstore1_home/behrooz.mansouri/SciDis/tableGen/table_query_output_v2/`:
 
 | | |
 |---|---|

@@ -3,7 +3,7 @@
 1. Fusion (BM25 + BGE-M3) finds the top --depth tables for every Train and Val question.
 2. Baseline on Val: fusion alone, and the pretrained reranker reordering fusion's top 10.
 3. Fine-tune: each relevant table is trained against --group_size - 1 others, tables judged
-   not relevant first. The checkpoint with the best Val nDCG@5 is kept.
+   not relevant first. Every epoch is saved; the one with the best Val nDCG@5 is used next.
 4. Score the fine-tuned reranker on Val (Test only with --test, for final numbers).
 
 Scoring uses the same TableReranker as the live system, so the numbers match it.
@@ -136,7 +136,7 @@ def build_groups(queries, grades, fusion, all_ids, group_size, seed):
 
 
 def train(args, groups, corpus, val, run_dir, metrics):
-    """Fine-tune the cross-encoder; evaluate after every epoch and keep the best checkpoint."""
+    """Fine-tune the cross-encoder; save and evaluate every epoch, and return the best checkpoint."""
     import torch
     from transformers import (AutoModelForSequenceClassification, AutoTokenizer,
                               get_linear_schedule_with_warmup)

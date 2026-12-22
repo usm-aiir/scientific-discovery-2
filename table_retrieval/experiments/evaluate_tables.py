@@ -153,7 +153,7 @@ def main(argv=None):
     parser.add_argument('--qrels', type=Path, help='Optional override for the split\'s table judgments')
     parser.add_argument('--queries', type=Path, help='Optional query-file override')
     parser.add_argument('--output', type=Path)
-    parser.add_argument('--rankings', type=Path, help='Rescore existing *.run files without loading models')
+    parser.add_argument('--rankings', type=Path, help='Folder of saved *.run files to rescore without loading models')
     parser.add_argument('--model', choices=list(RUNS), default='fusion')
     parser.add_argument('--device', default='auto')
     parser.add_argument('--batch-size', type=int, default=2)

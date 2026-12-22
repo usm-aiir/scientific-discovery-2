@@ -4,7 +4,8 @@ Two searches run side by side: BM25 finds tables that share words with the quest
 BGE-M3 finds tables that are close in meaning even when the words differ.
 tables/search.py merges their two lists.
 
-The search data is built once by experiments/build_index.py and saved in model/index.
+The search data is built once by experiments/build_index.py; the released copy is downloaded to
+model/index (table_retrieval/assets.py).
 """
 
 from collections import Counter, defaultdict

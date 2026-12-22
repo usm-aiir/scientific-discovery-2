@@ -68,6 +68,6 @@ def test_the_paper_page_is_found_from_the_table_id(tmp_path):
     assert load_table_sources("../2504.04451_1", tmp_path) == ((), None)
 
 
-def test_the_live_settings_file_is_valid():
+def test_the_settings_file_is_valid():
     config = load_config()
     assert config["stage1_rerank"] is True and 1 <= config["table_top_k"] <= 10

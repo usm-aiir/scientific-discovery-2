@@ -24,7 +24,7 @@ from table_retrieval.metrics import load_qrels, table_scores_per_question
 CUTOFF = 5
 
 
-# Finds the newest completed run_batch folder.
+# Finds the newest table_retrieval_* folder with saved predictions (some questions may have failed).
 def latest_run(results_dir=RESULTS_DIR):
     runs = sorted(
         path
@@ -47,7 +47,8 @@ def find_split(protocol, data_dir):
         ):
             return split
     raise ValueError(
-        "The run used a question file without labels; only Val.json and Test.json can be scored."
+        f"The run's question file is not the Val.json or Test.json in {data_dir}; "
+        "only those can be scored."
     )
 
 
@@ -58,7 +59,10 @@ def evaluate(run_dir, data_dir=DEFAULT_DATA_DIR):
     if output.exists():
         raise ValueError(f"Already evaluated: {output}")
     if load_json(run_dir / "summary.json").get("status") != "completed":
-        raise ValueError("The run did not complete; rerun it before evaluating.")
+        raise ValueError(
+            "The run stopped early or some questions failed (see summary.json); "
+            "rerun it before evaluating."
+        )
     protocol = load_json(run_dir / "protocol.json")
     split = find_split(protocol, data_dir)
     paths = table_split_paths(data_dir, split)
@@ -77,7 +81,7 @@ def evaluate(run_dir, data_dir=DEFAULT_DATA_DIR):
         str(query["query_id"]) for query in queries
     }:
         raise ValueError(
-            f"The run does not cover exactly the {len(labels)} {split} questions."
+            f"The run does not cover exactly the {len(queries)} {split} questions."
         )
     records = [
         {

@@ -40,7 +40,10 @@ def main(argv=None):
     )
     pack.add_argument("part", choices=sorted(RELEASES))
     pack.add_argument(
-        "--source", type=Path, help="Folder to package (default: the one in use)"
+        "--source",
+        type=Path,
+        help="Folder to package (default: model/index, or the reranker's training "
+        "checkpoint on the lab server)",
     )
     pack.add_argument(
         "--output", type=Path, required=True, help="New folder for the release files"

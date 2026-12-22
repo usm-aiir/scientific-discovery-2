@@ -221,13 +221,16 @@ def scraper_header_kind(table):
 
 
 def body_start(table, alignment):
-    """The first body row of the table (after its header rows), or None if it is unclear."""
+    """The first body row of the table (after its header rows), or None if it is unclear.
+
+    Raises ValueError when every cell is empty.
+    """
     rows = table["rows"]
     inferred = header_layout(table)
     if inferred:
         return inferred["body_start"]
-    # The HTML spans plus text header rows over mostly numeric body rows fix the boundary
-    # even when the corpus rows lost merged cells.
+    # When the table was matched to its HTML, take the first 1-3 rows without numbers as the
+    # header if at least a third of the cells (minimum one) of every later row are numeric.
     if alignment:
         for first in range(1, min(4, len(rows) - 1)):
             headers, body = rows[:first], rows[first:]
@@ -244,7 +247,11 @@ def body_start(table, alignment):
     if kind == "inferred_hierarchy":
         width = max(map(len, rows))
         return next(index for index, row in enumerate(rows) if len(row) == width)
-    if kind in ("flat_first_row", "source_structure"):
+    if kind == "source_structure":
+        return min(
+            cell["row"] for cell in table["cells"] if cell.get("is_header") is False
+        )
+    if kind == "flat_first_row":
         return 1
     return None
 
