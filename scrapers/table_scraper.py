@@ -79,7 +79,7 @@ The two functions intended for external use are:
   file, one JSON object per line.
 
 All other parsing helpers are internal and subject to change, including the
-few without a ``_`` prefix (``extract_table_grid``, ``extract_text_and_footnotes``).
+shared ones in ``common.py`` (e.g. ``extract_table_grid``, ``extract_text_and_footnotes``).
 
 Usage
 -----
