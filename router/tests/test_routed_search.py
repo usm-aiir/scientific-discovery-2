@@ -11,7 +11,7 @@ from router.search import RoutedSearch, TableRetriever, load_config
 
 
 def probabilities(**by_route):
-    """The seven route probabilities, given by name, e.g. table=0.9, table_text=0.1."""
+    """Return the seven route probabilities, given by name, e.g. table=0.9, table_text=0.1."""
     names = ["_".join(route) for route in ROUTES]
     return [by_route.get(name, 0.0) for name in names]
 

@@ -146,7 +146,7 @@ def numbers(text):
 
 
 def is_identifier(token):
-    """Looks like a name or symbol: a digit, an underscore, or a capital after the first character."""
+    """Check for a name or symbol: a digit, an underscore, or a capital after the first character."""
     return (
         any(c.isdigit() or c == "_" for c in token)
         or any(c.isupper() for c in token[1:])
@@ -177,7 +177,7 @@ def contains(text, term):
 
 
 def messages(mode, question):
-    """The chat for one question: instructions, few-shot turns, then the question."""
+    """Build the chat for one question: instructions, few-shot turns, then the question."""
     prompt, examples = {
         "rewrite": (REWRITE_PROMPT, REWRITE_EXAMPLES),
         "decompose": (DECOMPOSE_PROMPT, DECOMPOSE_EXAMPLES),
@@ -201,7 +201,7 @@ def messages(mode, question):
 
 
 def read_json(raw):
-    """The JSON object in a reply; a ```json fence around it is tolerated, nothing else."""
+    """Read the JSON object in a reply; a ```json fence around it is tolerated, nothing else."""
     text = raw.strip()
     fenced = re.fullmatch(r"```(?:json)?\s*(.*?)\s*```", text, flags=re.DOTALL)
     value = json.loads(fenced.group(1) if fenced else text)
@@ -295,12 +295,24 @@ def interpret(mode, question, reply):
 
 
 def source_queries(record, source, policy):
-    """The queries one source runs for a question, original first.
+    """Return the queries one source runs for a question, original first.
 
-    policy: "original"  the question only
-            "rewrite"   the checked rewrite only (the question if the rewrite failed)
-            "tagged"    the question plus sub-questions tagged with this source
-            "all"       the question plus every sub-question, whatever its tag
+    Parameters
+    ----------
+    record : dict
+        The question with its reformulation.
+    source : str
+        The source to search.
+    policy : str
+        "original"  the question only
+        "rewrite"   the checked rewrite only (the question if the rewrite failed)
+        "tagged"    the question plus sub-questions tagged with this source
+        "all"       the question plus every sub-question, whatever its tag
+
+    Returns
+    -------
+    list of str
+        The queries.
     """
     question = " ".join(record["question"].split())
     if policy == "original" or record.get("status") == "fallback":

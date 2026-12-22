@@ -28,7 +28,7 @@ RESULTS = Path(__file__).resolve().parent / "results"
 
 
 def select_questions(count):
-    """The first `count` Val questions of each set, in file order."""
+    """Return the first `count` Val questions of each set, in file order."""
     selected = []
     for qset in QUESTION_SETS:
         rows = json.loads(question_file("Val", qset).read_text())[:count]
@@ -40,7 +40,7 @@ def select_questions(count):
 
 
 def check(package, question, labels):
-    """What one package says about the routing and each answering source."""
+    """Report what one package says about the routing and each answering source."""
     chosen = package["routing"]["route"]
     needed = SET_SOURCES[question["set"]]
     trace = {

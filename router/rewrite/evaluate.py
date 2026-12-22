@@ -92,7 +92,7 @@ class Searchers:
         return self.cache[key]
 
     def rank(self, source, queries, question, anchored=False):
-        """Final ranked ids for a list of queries (fused when more than one), plus diagnostics."""
+        """Return the final ranked ids for a list of queries (fused when more than one), plus diagnostics."""
         weights = anchored_weights(len(queries)) if anchored else None
         fused = rrf([self.first_stage(source, q) for q in queries], weights)
         if source != "table":

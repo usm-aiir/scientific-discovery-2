@@ -215,7 +215,7 @@ class UnavailableRetriever:
 
 
 def required_files(config):
-    """The files checked before each source loads.
+    """List the files checked before each source loads.
 
     Not checked: the figure model named in the figure index's manifest, which can be a Hugging
     Face id. If it cannot be loaded, starting the system fails.

@@ -43,7 +43,12 @@ def select_route(route_probabilities, cutoff=None):
 
     A source's probability is the sum over the routes that contain it. With a cutoff,
     every source at or above it is searched (the most likely source always is);
-    without one, the top route is kept. Returns (route, per-source probabilities).
+    without one, the top route is kept.
+
+    Returns
+    -------
+    tuple
+        (route, per-source probabilities).
     """
     probabilities = list(route_probabilities)
     sources = {

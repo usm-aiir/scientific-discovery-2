@@ -27,7 +27,7 @@ def rrf(rankings, weights=None, k=RRF_K):
 
 
 def anchored_weights(n_queries):
-    """The original question (first) weighs as much as all its n sub-questions together.
+    """Weigh the original question (first) as much as all its n sub-questions together.
 
     With equal weights, two sub-questions that agree outvote the question they came from;
     anchoring keeps the question's ranking in charge while sub-questions add candidates.
