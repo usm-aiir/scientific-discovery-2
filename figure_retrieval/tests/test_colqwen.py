@@ -5,6 +5,7 @@ from pathlib import Path
 
 import pytest
 import torch
+from peft import LoraConfig, get_peft_model
 from PIL import Image
 from transformers import BatchFeature, Qwen2_5_VLConfig
 
@@ -144,3 +145,35 @@ def test_maxsim_adds_up_each_tokens_best_match(batch_size):
     scores = ColQwen2_5_Processor.score_multi_vector(questions, images, batch_size)
     assert scores.tolist() == [[5.0, 9.0, 2.0], [3.0, 8.0, 2.0]]
     assert scores.dtype == torch.float32
+
+
+def test_a_trained_adapter_can_be_saved_and_loaded_again(model, tmp_path):
+    model.save_pretrained(tmp_path / "base")
+    base = ColQwen2_5.from_pretrained(tmp_path / "base")
+    layers = r".*(language_model.*q_proj|custom_text_proj)$"
+    adapter = get_peft_model(base, LoraConfig(r=2, target_modules=layers))
+    with torch.no_grad():
+        for name, weight in adapter.named_parameters():
+            if "lora_B" in name:
+                weight.fill_(0.1)
+    adapter.save_pretrained(tmp_path / "first")
+
+    # like train.py: load an adapter, train it further, save it
+    loaded = ColQwen2_5.from_pretrained(tmp_path / "first").eval()
+    with torch.no_grad():
+        for name, weight in loaded.named_parameters():
+            if "lora_B" in name:
+                weight.mul_(2)
+    loaded.save_pretrained(tmp_path / "second")
+    again = ColQwen2_5.from_pretrained(tmp_path / "second").eval()
+
+    weights = {n: w for n, w in again.named_parameters() if "lora_B" in n}
+    assert len(weights) == 3  # two q_proj layers and the last layer
+    assert all(torch.equal(w, torch.full_like(w, 0.2)) for w in weights.values())
+    inputs = {
+        "input_ids": torch.tensor([[5, 6, 7]]),
+        "attention_mask": torch.ones(1, 3, dtype=torch.long),
+    }
+    with torch.no_grad():
+        assert torch.equal(again(**inputs), loaded(**inputs))
+        assert not torch.equal(again(**inputs), model(**inputs))

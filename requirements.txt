@@ -1,4 +1,4 @@
-# The live system and the experiments. torch, torchvision and peft have newer versions; check
+# The live system and the experiments. torch and torchvision have newer versions; check
 # that the results stay the same on the GPUs before raising them.
 # The other versions are the latest that work together on Python 3.14.
 torch==2.13.0
@@ -17,7 +17,7 @@ accelerate==1.16.0
 bitsandbytes==0.51.0
 
 # Figure retrieval (ColQwen2.5) and text retrieval (Sentence-BERT).
-peft==0.20.0
+peft==0.22.0
 sentence-transformers==6.3.0
 datasets==5.2.0
 ranx==0.3.21
