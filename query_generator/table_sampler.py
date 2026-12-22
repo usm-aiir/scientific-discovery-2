@@ -30,6 +30,7 @@ import argparse
 import logging
 import math
 import random
+from io import StringIO
 from pathlib import Path
 from typing import Dict, List
 
@@ -82,6 +83,21 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 
+def _drop_cells(line: str) -> str:
+    """
+    Cut the cells, which are not used here, out of one JSONL line.
+
+    They are most of the file, so parsing them takes most of the time and memory.
+    A line without exactly one list of cells, such as a cut one, is returned unchanged.
+    """
+    start, end = ', "cells": [', '], "footnotes": ['
+    if line.count(start) != 1 or line.count(end) != 1:
+        return line
+    # Quotes inside a JSON string are escaped, so these can only be the real keys.
+    head, rest = line.split(start)
+    return head + ', "footnotes": [' + rest.split(end)[1] if end in rest else line
+
+
 def load_tables(output_dir: Path, year: str, month: str) -> pd.DataFrame:
     """
     Load the tables/<year>_<month>.jsonl file as a DataFrame of table records.
@@ -102,7 +118,9 @@ def load_tables(output_dir: Path, year: str, month: str) -> pd.DataFrame:
         )
 
     log.info("Loading tables from %s ...", jsonl_path)
-    tables_df = pd.read_json(jsonl_path, lines=True, dtype=False)
+    with open(jsonl_path, encoding="utf-8", newline="\n") as fh:
+        records = StringIO("".join(_drop_cells(line) for line in fh), newline="")
+    tables_df = pd.read_json(records, lines=True, dtype=False)
 
     # Derive paper_id from table_id.
     # table_id format: "<paper_id>_T<num>" or "<paper_id>_T<num><letter>"
