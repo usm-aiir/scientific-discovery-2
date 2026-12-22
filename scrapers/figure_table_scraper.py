@@ -45,6 +45,8 @@ Table JSONL record shape (one line per table / sub-table panel)
   "html_id": "S3.T1",                # raw id attribute from the HTML
   "table_num": 1,
   "sub_id": null,                    # "a" / "b" / ... for multi-panel tables
+  "caption": "...",
+  "sub_caption": null,
   "n_rows": 7,
   "n_cols": 3,
   "cells": [
@@ -56,9 +58,9 @@ Table JSONL record shape (one line per table / sub-table panel)
       {"marker": "7", "text": "The vocabulary size of the original ..."}
   ]
 }
-Table captions and references live in captions/*.tsv and
-references/*.tsv (item_type == "table"), keyed by table_id, so the
-table_id links a JSONL row back to its caption/reference rows.
+Table captions are also written to captions/*.tsv, and table references
+only to references/*.tsv (item_type == "table"). Their item_id is the
+table_id, which links a JSONL row to its caption/reference rows.
 """
 
 from __future__ import annotations
@@ -83,7 +85,7 @@ from bs4 import BeautifulSoup, NavigableString, Tag
 ARXIV_HTML_BASE = "https://ar5iv.labs.arxiv.org/html/"
 Old_HTML_BASE = "https://arxiv.org/html/"
 
-# How long to wait between requests so we don't hammer the server
+# How long to wait between papers so we don't hammer the server
 REQUEST_DELAY_SECONDS = 1.0
 
 # Retry settings for transient network errors
@@ -108,8 +110,8 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
     Download *url* and return a BeautifulSoup parse tree.
 
     Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
-    error except 404. A 404 is treated as "paper does not exist" and
-    returns None immediately without retrying.
+    error except 404. Returns None if every attempt fails, or immediately on
+    a 404 (paper does not exist).
     """
     for attempt in range(1, MAX_RETRIES + 1):
         try:
@@ -234,7 +236,7 @@ def extract_text_and_footnotes(element) -> Tuple[str, List[dict]]:
 
 
 def extract_text_with_math(element) -> str:
-    """Lightweight text extraction (math-aware, no footnote pulling)."""
+    """Math-aware text extraction; footnotes are dropped but leave their '[^N]' markers."""
     text, _ = extract_text_and_footnotes(element)
     return text
 

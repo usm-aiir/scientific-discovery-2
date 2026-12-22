@@ -119,7 +119,7 @@ SENTENCE_END_CHARS = {
 
 # Trailing "wrapper" characters to peel off before checking for a real
 # sentence-ending character underneath -- e.g. a quote or closing math
-# delimiter right after the period ('$P(X<x)=0$.' , 'the result."').
+# delimiter right after the period ('$P(X<x)=0.$' , 'the result."').
 _TRAILING_WRAP_CHARS = "\"')]}$*~`\u201d\u2019\u203a\u00bb"
 
 # Characters that, when they are literally the last character, always mean

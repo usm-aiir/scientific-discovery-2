@@ -54,7 +54,7 @@ from bs4 import BeautifulSoup, NavigableString
 
 ARXIV_HTML_BASE = "https://ar5iv.labs.arxiv.org/html/"
 
-# Delay between requests to avoid overloading the server
+# Delay between papers to avoid overloading the server
 REQUEST_DELAY_SECONDS = 1.0
 
 # Retry settings for transient network errors
@@ -254,6 +254,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
     Returns a list of dicts with keys:
         figure_id   – integer figure number
         sub_id      – sub-panel letter ("a", "b", …) or None
+        html_id     – id attribute of the panel or figure element
         source      – absolute URL of the figure image, or None
         caption     – outer (top-level) caption text
         sub_caption – individual panel caption text, or None
@@ -666,7 +667,7 @@ def scrape_month(
     output_dir:
         Root directory for all output files.
     max_papers:
-        Stop after this many successful papers. Pass None to scrape all.
+        Stop after this many papers with a page. Pass None to scrape all.
     start_id:
         Numeric ID to start from (default 1). Useful for resuming an
         interrupted run.

@@ -56,7 +56,7 @@ ar5iv quirks handled
   grid can be reconstructed downstream.
 - **Multi-panel tables**: split only when captions explicitly label the
   subtables (e.g. Table 14(a) / 14(b)); unlabeled panels are merged.
-- **Nested tables in header cells**: flattened to plain text rather than
+- **Nested tables in cells**: flattened to plain text rather than
   being mis-parsed as a second table.
 - **Footnotes**: ar5iv embeds footnote text inline inside
   ``ltx_note ltx_role_footnote`` spans. These are extracted into the
@@ -65,7 +65,8 @@ ar5iv quirks handled
 - **Merged wrapper quirk**: occasionally one ``<figure class="ltx_table">``
   wraps several logical tables (multiple direct ``<figcaption>`` children).
   We split on figcaption boundaries so each logical table becomes its own
-  record.
+  record. If only one of the captions has a table number, the others are
+  taken as notes and the wrapper stays one table.
 
 Public API
 ----------
@@ -181,7 +182,7 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
 
 def _flatten_nested_table(table_tag: Tag) -> str:
     """
-    Flatten a ``<table>`` that appears inside a header cell into a single
+    Flatten a ``<table>`` that appears inside a cell into a single
     readable string. ar5iv occasionally uses a tiny nested table to render
     a multi-line header (e.g. "Alpha on" / "Sequence" stacked vertically).
     """
@@ -1113,8 +1114,9 @@ def scrape_month(
     """
     Scrape tables from all papers for a given *year* / *month* in sequence.
 
-    Iterates over paper IDs starting from *start_id*. Skips IDs with no
-    ar5iv page (404) and continues to the next. Stops when *max_papers*
+    Iterates over paper IDs starting from *start_id*. Skips papers that were
+    already scraped, and IDs whose page is missing (404) or can't be
+    downloaded, and continues to the next. Stops when *max_papers*
     papers have been successfully processed, or when all IDs are exhausted.
 
     Parameters
