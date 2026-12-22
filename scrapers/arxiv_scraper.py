@@ -77,7 +77,9 @@ from typing import Optional, List, Tuple
 from urllib.parse import urljoin
 
 import requests
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+
+from common import extract_text_with_math, split_subcaptions
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -189,17 +191,6 @@ def fetch_soup(url: str) -> Optional[Tuple[BeautifulSoup, int]]:
 # ---------------------------------------------------------------------------
 
 
-def extract_text_with_math(element) -> str:
-    """Depth-first text extraction that renders <math alttext="..."> as $...$
-    instead of dropping/mangling it, so LaTeX survives in the plain text."""
-    if isinstance(element, NavigableString):
-        return str(element)
-    if element.name == "math":
-        alt = element.get("alttext", "")
-        return f"${alt}$" if alt else element.get_text()
-    return "".join(extract_text_with_math(child) for child in element.children)
-
-
 def _outer_caption(tag: Tag) -> str:
     """Grab the direct <figcaption class="ltx_caption"> of a <figure>-like tag
     (used for both figures and tables -- ar5iv marks both the same way)."""
@@ -210,16 +201,6 @@ def _outer_caption(tag: Tag) -> str:
             raw = extract_text_with_math(child)
             return " ".join(raw.split())
     return ""
-
-
-def split_subcaptions(caption: str) -> List[Tuple[str, str]]:
-    """
-    Split a compound caption like "Figure 1: (a) First panel (b) Second
-    panel." into a list of (label, text) for each sub-panel.
-    """
-    pattern = re.compile(r"\(([a-z])\)\s*([^)]*?)(?=\s*\([a-z]\)|$)")
-    matches = pattern.findall(caption)
-    return [(letter, text.strip()) for letter, text in matches]
 
 
 # ---------------------------------------------------------------------------
@@ -257,10 +238,9 @@ def _find_real_img(tag: Tag) -> Optional[Tag]:
     <figure class="ltx_figure"> for text boxes, pseudo-code listings and
     empty layout wrappers; none of those carry an image, so anything that
     fails this check is not treated as a figure."""
-    for img in tag.find_all("img"):
-        if (img.get("src") or "").strip():
-            return img
-    return None
+    return next(
+        (img for img in tag.find_all("img") if (img.get("src") or "").strip()), None
+    )
 
 
 def _top_level_image_figures(soup: BeautifulSoup) -> List[Tag]:
@@ -303,9 +283,7 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
             if all(c == "" for c in panel_captions):
                 sub_parts = split_subcaptions(outer_caption)
                 if sub_parts:
-                    while len(sub_parts) < len(panels):
-                        sub_parts.append(("", ""))
-                    sub_parts = sub_parts[: len(panels)]
+                    sub_parts = (sub_parts + [("", "")] * len(panels))[: len(panels)]
                     panel_captions = [text for _, text in sub_parts]
                     panel_sub_ids = [
                         letter if letter else chr(ord("a") + i)
@@ -410,9 +388,7 @@ def parse_tables(soup: BeautifulSoup, paper_url: str) -> List[dict]:
             if all(c == "" for c in panel_captions):
                 sub_parts = split_subcaptions(outer_caption)
                 if sub_parts:
-                    while len(sub_parts) < len(panels):
-                        sub_parts.append(("", ""))
-                    sub_parts = sub_parts[: len(panels)]
+                    sub_parts = (sub_parts + [("", "")] * len(panels))[: len(panels)]
                     panel_captions = [text for _, text in sub_parts]
                     panel_sub_ids = [
                         letter if letter else chr(ord("a") + i)
@@ -512,6 +488,7 @@ def _build_reference_map(
     abbrev_pattern:  regex alternation for how the label may be abbreviated
                       in running text, e.g. r"fig(?:ure)?" or r"tab(?:le)?"
     """
+    body_paragraphs = list(dict.fromkeys(body_paragraphs))
     references: dict = {f"{label} {item_id}": [] for item_id in item_ids}
     for item_id in item_ids:
         key = f"{label} {item_id}"
@@ -519,9 +496,7 @@ def _build_reference_map(
             rf"\b{abbrev_pattern}\.?\s*{re.escape(str(item_id))}(?:[a-z]|\([a-z]\)|-[a-z])?\b",
             re.IGNORECASE,
         )
-        for text in body_paragraphs:
-            if pattern.search(text) and text not in references[key]:
-                references[key].append(text)
+        references[key] = [text for text in body_paragraphs if pattern.search(text)]
     return references
 
 
@@ -572,13 +547,13 @@ def parse_categories(soup: BeautifulSoup, paper_id: str) -> List[str]:
 
         if api_resp.status_code == 200:
             root = ET.fromstring(api_resp.content)
-            for category_tag in root.findall(
-                ".//{http://www.w3.org/2005/Atom}category"
-            ):
-                term = category_tag.get("term", "")
-                scheme = category_tag.get("scheme", "")
-                if term and scheme == _ARXIV_CATEGORY_SCHEME and term not in categories:
-                    categories.append(term)
+            categories = list(
+                dict.fromkeys(
+                    tag.get("term")
+                    for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
+                    if tag.get("term") and tag.get("scheme") == _ARXIV_CATEGORY_SCHEME
+                )
+            )
     except Exception as e:
         log.warning("arXiv API category lookup failed: %s", e)
 

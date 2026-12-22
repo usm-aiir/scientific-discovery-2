@@ -41,11 +41,20 @@ import re
 import time
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Optional, List, Tuple
+from typing import Optional
 from urllib.parse import urljoin
 
 import requests
-from bs4 import BeautifulSoup, NavigableString
+from bs4 import BeautifulSoup
+
+from common import (
+    download_image,
+    extract_text_with_math,
+    fetch_soup,
+    parse_title_abstract,
+    split_subcaptions,
+    tsv_writer,
+)
 
 
 # ---------------------------------------------------------------------------
@@ -57,10 +66,6 @@ ARXIV_HTML_BASE = "https://ar5iv.labs.arxiv.org/html/"
 # Delay between papers to avoid overloading the server
 REQUEST_DELAY_SECONDS = 1.0
 
-# Retry settings for transient network errors
-MAX_RETRIES = 3
-RETRY_BACKOFF_SECONDS = 5.0
-
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-8s  %(message)s",
@@ -70,85 +75,8 @@ log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Networking helpers
-# ---------------------------------------------------------------------------
-
-
-def fetch_soup(url: str) -> Optional[BeautifulSoup]:
-    """
-    Download *url* and return a BeautifulSoup parse tree.
-
-    Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
-    error except 404. Returns None if the page does not exist (404) or if
-    every attempt fails.
-    """
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            response = requests.get(url, timeout=30)
-            response.raise_for_status()
-            return BeautifulSoup(response.text, "html.parser")
-
-        except requests.exceptions.HTTPError as exc:
-            # "is not None" matters: a Response is falsy for any 4xx/5xx status.
-            status = exc.response.status_code if exc.response is not None else "?"
-            if status == 404:
-                log.debug("404 – paper does not exist: %s", url)
-                return None
-            log.warning(
-                "HTTP %s on attempt %d/%d for %s", status, attempt, MAX_RETRIES, url
-            )
-
-        except requests.exceptions.RequestException as exc:
-            log.warning(
-                "Request error on attempt %d/%d for %s: %s",
-                attempt,
-                MAX_RETRIES,
-                url,
-                exc,
-            )
-
-        if attempt < MAX_RETRIES:
-            time.sleep(RETRY_BACKOFF_SECONDS)
-
-    log.error("All %d attempts failed for %s", MAX_RETRIES, url)
-    return None
-
-
-def download_image(url: str, dest_path: Path) -> bool:
-    """
-    Download a binary resource (image) from *url* and save it to *dest_path*.
-
-    Creates parent directories as needed. Returns True on success, False on failure.
-    """
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        response = requests.get(url, timeout=30, stream=True)
-        response.raise_for_status()
-        with open(dest_path, "wb") as fh:
-            for chunk in response.iter_content(chunk_size=8192):
-                fh.write(chunk)
-        return True
-    except requests.exceptions.RequestException as exc:
-        log.warning("Could not download image %s: %s", url, exc)
-        return False
-
-
-# ---------------------------------------------------------------------------
 # Parsing helpers
 # ---------------------------------------------------------------------------
-
-
-def extract_text_with_math(element) -> str:
-    """
-    Recursively extract text from a BeautifulSoup element, rendering
-    LaTeX math tags as inline ``$...$`` expressions rather than discarding them.
-    """
-    if isinstance(element, NavigableString):
-        return str(element)
-    if element.name == "math":
-        alt = element.get("alttext", "")
-        return f"${alt}$" if alt else element.get_text()
-    return "".join(extract_text_with_math(child) for child in element.children)
 
 
 def _outer_caption(fig_tag: BeautifulSoup) -> str:
@@ -163,20 +91,6 @@ def _outer_caption(fig_tag: BeautifulSoup) -> str:
             raw = extract_text_with_math(tag)
             return " ".join(raw.split())
     return ""
-
-
-def split_subcaptions(caption: str) -> List[Tuple[str, str]]:
-    """
-    Split a compound figure caption into labeled sub-panel entries.
-
-    Example input:  "Figure 1: (a) First panel. (b) Second panel."
-    Example output: [("a", "First panel."), ("b", "Second panel.")]
-
-    Returns an empty list if no sub-panel labels are found.
-    """
-    pattern = re.compile(r"\(([a-z])\)\s*([^)]*?)(?=\s*\([a-z]\)|$)")
-    matches = pattern.findall(caption)
-    return [(letter, text.strip()) for letter, text in matches]
 
 
 def is_equation_figure(fig_tag) -> bool:
@@ -197,51 +111,6 @@ def is_equation_figure(fig_tag) -> bool:
     if re.match(r"^\s*equation\b", caption, re.IGNORECASE):
         return True
     return False
-
-
-# Matches non-title metadata that ar5iv sometimes appends to the title element:
-# journal names, conference classifications (CCS:), footnotes (Thanks:, Note:),
-# and paper notes (This is a preprint..., This material is based...).
-_TITLE_NOISE = re.compile(
-    r"\s*(?:Journal|Conference|CCS|Thanks|Note|Price|DOI|ISBN)\s*:"
-    r"|This\s+(?:is\s+a\s+preprint|material\s+is\s+based|work\s+was\s+supported)",
-    re.IGNORECASE,
-)
-
-
-def _clean_title(title: str) -> str:
-    """Strip journal names, conference metadata, and footnotes from a raw title string."""
-    match = _TITLE_NOISE.search(title)
-    if match:
-        title = title[: match.start()].strip()
-    return title
-
-
-def parse_title_abstract(soup: BeautifulSoup) -> tuple[str, str]:
-    """
-    Extract the paper title and abstract from a parsed arXiv HTML page.
-
-    The raw title from ar5iv sometimes contains journal names, conference
-    classification tags, or footnotes appended directly to the title text.
-    ``_clean_title`` strips these before returning.
-
-    Returns a ``(title, abstract)`` tuple. Either value is an empty string
-    when the expected element cannot be found.
-    """
-    title_tag = soup.find("h1", class_="ltx_title_document")
-    title = ""
-    if title_tag:
-        raw = " ".join(extract_text_with_math(title_tag).split())
-        title = _clean_title(raw)
-
-    abstract_div = soup.find("div", class_="ltx_abstract")
-    abstract = ""
-    if abstract_div:
-        abstract_p = abstract_div.find("p", class_="ltx_p")
-        if abstract_p:
-            abstract = " ".join(extract_text_with_math(abstract_p).split())
-
-    return title, abstract
 
 
 def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
@@ -288,13 +157,12 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> list[dict]:
                 # No individual panel captions — try splitting the outer caption
                 sub_parts = split_subcaptions(outer_caption)
                 if sub_parts:
-                    while len(sub_parts) < len(panels):
-                        sub_parts.append(("", ""))
-                    panel_captions = [text for _, text in sub_parts[: len(panels)]]
-                    panel_sub_ids = [letter for letter, _ in sub_parts[: len(panels)]]
-                    for i, (label, _) in enumerate(sub_parts):
-                        if not label:
-                            panel_sub_ids[i] = chr(ord("a") + i)
+                    sub_parts = (sub_parts + [("", "")] * len(panels))[: len(panels)]
+                    panel_captions = [text for _, text in sub_parts]
+                    panel_sub_ids = [
+                        letter or chr(ord("a") + i)
+                        for i, (letter, _) in enumerate(sub_parts)
+                    ]
                 else:
                     panel_sub_ids = [chr(ord("a") + i) for i in range(len(panels))]
                     panel_captions = ["" for _ in panels]
@@ -380,15 +248,14 @@ def parse_figure_references(soup: BeautifulSoup) -> dict[str, list[str]]:
         for para in soup.find_all("p", class_="ltx_p")
         if para.find_parent("figure") is None
     ]
+    body_texts = list(dict.fromkeys(body_texts))
     for fig_num in figure_numbers:
         key = f"Figure {fig_num}"
         pattern = re.compile(
             rf"\bfig(?:ure)?\.?\s*{re.escape(fig_num)}(?:[a-z]|\([a-z]\)|-[a-z])?\b",
             re.IGNORECASE,
         )
-        for text in body_texts:
-            if pattern.search(text) and text not in references[key]:
-                references[key].append(text)
+        references[key] = [text for text in body_texts if pattern.search(text)]
 
     return references
 
@@ -425,13 +292,13 @@ def parse_categories(soup: BeautifulSoup, paper_id: str) -> list[str]:
         api_resp = requests.get(api_url, timeout=10)
         if api_resp.status_code == 200:
             root = ET.fromstring(api_resp.content)
-            for category_tag in root.findall(
-                ".//{http://www.w3.org/2005/Atom}category"
-            ):
-                term = category_tag.get("term", "")
-                scheme = category_tag.get("scheme", "")
-                if term and scheme == _ARXIV_CATEGORY_SCHEME and term not in categories:
-                    categories.append(term)
+            categories = list(
+                dict.fromkeys(
+                    tag.get("term")
+                    for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
+                    if tag.get("term") and tag.get("scheme") == _ARXIV_CATEGORY_SCHEME
+                )
+            )
         else:
             log.warning(
                 "arXiv API returned HTTP %d for %s — categories will be empty.",
@@ -443,27 +310,6 @@ def parse_categories(soup: BeautifulSoup, paper_id: str) -> list[str]:
     finally:
         time.sleep(ARXIV_API_DELAY_SECONDS)
     return categories
-
-
-# ---------------------------------------------------------------------------
-# Output helpers
-# ---------------------------------------------------------------------------
-
-
-def _tsv_writer(path: Path, fieldnames: list[str]) -> tuple:
-    """
-    Open *path* for appending in TSV mode and return ``(file_handle, writer)``.
-
-    Creates parent directories as needed. Writes the header row only when the
-    file does not yet exist (i.e. on the very first append).
-    """
-    path.parent.mkdir(parents=True, exist_ok=True)
-    is_new = not path.exists()
-    fh = open(path, "a", newline="", encoding="utf-8")
-    writer = csv.DictWriter(fh, fieldnames=fieldnames, delimiter="\t")
-    if is_new:
-        writer.writeheader()
-    return fh, writer
 
 
 # ---------------------------------------------------------------------------
@@ -528,7 +374,7 @@ def process_paper(
         download_image(row["source"], fig_dir / f"{stem}.png")
 
     # Append captions
-    cap_fh, cap_writer = _tsv_writer(
+    cap_fh, cap_writer = tsv_writer(
         output_dir / "captions" / f"{year}_{month}.tsv",
         fieldnames=[
             "paper_id",
@@ -555,7 +401,7 @@ def process_paper(
         cap_fh.close()
 
     # Append in-text figure references
-    ref_fh, ref_writer = _tsv_writer(
+    ref_fh, ref_writer = tsv_writer(
         output_dir / "references" / f"ref_{year}_{month}.tsv",
         fieldnames=["paper_id", "figure_id", "reference_text"],
     )
@@ -575,7 +421,7 @@ def process_paper(
         ref_fh.close()
 
     # Append paper metadata
-    meta_fh, meta_writer = _tsv_writer(
+    meta_fh, meta_writer = tsv_writer(
         output_dir / f"figure_metadata_{year}_{month}.tsv",
         fieldnames=["url", "paper_id", "title", "abstract", "categories"],
     )

@@ -65,8 +65,6 @@ table_id, which links a JSONL row to its caption/reference rows.
 
 from __future__ import annotations
 
-import csv
-import json
 import logging
 import re
 import time
@@ -76,7 +74,18 @@ from typing import Dict, List, Optional, Tuple
 from urllib.parse import urljoin
 
 import requests
-from bs4 import BeautifulSoup, NavigableString, Tag
+from bs4 import BeautifulSoup, Tag
+
+from common import (
+    dedupe_footnotes,
+    download_image,
+    extract_table_grid,
+    extract_text_and_footnotes,
+    fetch_soup,
+    split_subcaptions,
+    tsv_writer,
+    write_tables_jsonl,
+)
 
 # ---------------------------------------------------------------------------
 # Configuration
@@ -88,10 +97,6 @@ Old_HTML_BASE = "https://arxiv.org/html/"
 # How long to wait between papers so we don't hammer the server
 REQUEST_DELAY_SECONDS = 1.0
 
-# Retry settings for transient network errors
-MAX_RETRIES = 3
-RETRY_BACKOFF_SECONDS = 5.0
-
 logging.basicConfig(
     level=logging.INFO,
     format="%(asctime)s  %(levelname)-8s  %(message)s",
@@ -101,154 +106,14 @@ log = logging.getLogger(__name__)
 
 
 # ---------------------------------------------------------------------------
-# Networking helpers
-# ---------------------------------------------------------------------------
-
-
-def fetch_soup(url: str) -> Optional[BeautifulSoup]:
-    """
-    Download *url* and return a BeautifulSoup parse tree.
-
-    Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
-    error except 404. Returns None if every attempt fails, or immediately on
-    a 404 (paper does not exist).
-    """
-    for attempt in range(1, MAX_RETRIES + 1):
-        try:
-            response = requests.get(url, timeout=30)
-            response.raise_for_status()
-            return BeautifulSoup(response.text, "html.parser")
-
-        except requests.exceptions.HTTPError as exc:
-            # "is not None" matters: a Response is falsy for any 4xx/5xx status.
-            status = exc.response.status_code if exc.response is not None else "?"
-            if status == 404:
-                log.debug("404 – paper does not exist: %s", url)
-                return None
-            log.warning(
-                "HTTP %s on attempt %d/%d for %s", status, attempt, MAX_RETRIES, url
-            )
-
-        except requests.exceptions.RequestException as exc:
-            log.warning(
-                "Request error on attempt %d/%d for %s: %s",
-                attempt,
-                MAX_RETRIES,
-                url,
-                exc,
-            )
-
-        if attempt < MAX_RETRIES:
-            time.sleep(RETRY_BACKOFF_SECONDS)
-
-    log.error("All %d attempts failed for %s", MAX_RETRIES, url)
-    return None
-
-
-def download_image(url: str, dest_path: Path) -> bool:
-    """Download a binary resource (image) from *url* and save it to *dest_path*."""
-    dest_path.parent.mkdir(parents=True, exist_ok=True)
-    try:
-        response = requests.get(url, timeout=30, stream=True)
-        response.raise_for_status()
-        with open(dest_path, "wb") as fh:
-            for chunk in response.iter_content(chunk_size=8192):
-                fh.write(chunk)
-        return True
-    except requests.exceptions.RequestException as exc:
-        log.warning("Could not download image %s: %s", url, exc)
-        return False
-
-
-# ---------------------------------------------------------------------------
 # Text + math + footnote extraction (shared by figures and tables)
 # ---------------------------------------------------------------------------
-
-
-def _flatten_nested_table(table_tag: Tag) -> str:
-    """Ar5iv sometimes puts a tiny <table> inside a <th>/<td> to render a
-    multi-line header. Flatten its cell text into one readable string
-    instead of treating it as a nested table."""
-    parts = []
-    for cell in table_tag.find_all(["td", "th"]):
-        txt = " ".join(cell.get_text().split())
-        if txt:
-            parts.append(txt)
-    return " ".join(parts)
-
-
-def extract_text_and_footnotes(element) -> Tuple[str, List[dict]]:
-    """
-    Walk *element*, returning (clean_text, footnotes) where:
-      - clean_text has math converted to '$...$' and footnote markers
-        replaced with a lightweight '[^N]' inline marker
-      - footnotes is [{"marker": "N", "text": "..."}] pulled out of any
-        ltx_note/ltx_role_footnote spans found inside *element*
-
-    Used for both figure captions and table captions/cells so footnote
-    handling and math rendering stay consistent across the whole scraper.
-    """
-    footnotes: List[dict] = []
-
-    def _walk(el) -> str:
-        if isinstance(el, NavigableString):
-            return str(el)
-
-        classes = el.get("class", []) if isinstance(el, Tag) else []
-
-        if el.name == "math":
-            alt = el.get("alttext", "")
-            return f"${alt}$" if alt else el.get_text()
-
-        if el.name == "table":
-            return _flatten_nested_table(el)
-
-        if "ltx_note" in classes and "ltx_role_footnote" in classes:
-            mark_sup = el.find("sup", class_="ltx_note_mark")
-            marker = mark_sup.get_text(strip=True) if mark_sup else "?"
-
-            content_span = el.find("span", class_="ltx_note_content")
-            note_text = ""
-            if content_span is not None:
-                inner = []
-                for child in content_span.children:
-                    if isinstance(child, NavigableString):
-                        inner.append(str(child))
-                        continue
-                    child_classes = (
-                        child.get("class", []) if isinstance(child, Tag) else []
-                    )
-                    if child.name == "sup" and "ltx_note_mark" in child_classes:
-                        continue
-                    if "ltx_tag_note" in child_classes:
-                        continue
-                    inner.append(_walk(child))
-                note_text = " ".join("".join(inner).split())
-
-            footnotes.append({"marker": marker, "text": note_text})
-            return f"[^{marker}]"
-
-        return "".join(_walk(child) for child in el.children)
-
-    raw_text = _walk(element)
-    clean_text = " ".join(raw_text.split())
-    return clean_text, footnotes
 
 
 def extract_text_with_math(element) -> str:
     """Math-aware text extraction; footnotes are dropped but leave their '[^N]' markers."""
     text, _ = extract_text_and_footnotes(element)
     return text
-
-
-def split_subcaptions(caption: str) -> List[Tuple[str, str]]:
-    """
-    Split a compound caption like "Figure 1: (a) First panel (b) Second panel."
-    into [(letter, text), ...] for each sub-panel.
-    """
-    pattern = re.compile(r"\(([a-z])\)\s*([^)]*?)(?=\s*\([a-z]\)|$)")
-    matches = pattern.findall(caption)
-    return [(letter, text.strip()) for letter, text in matches]
 
 
 # ---------------------------------------------------------------------------
@@ -290,13 +155,13 @@ def parse_categories(paper_id: str) -> List[str]:
 
         if api_resp.status_code == 200:
             root = ET.fromstring(api_resp.content)
-            for category_tag in root.findall(
-                ".//{http://www.w3.org/2005/Atom}category"
-            ):
-                term = category_tag.get("term", "")
-                scheme = category_tag.get("scheme", "")
-                if term and scheme == _ARXIV_CATEGORY_SCHEME and term not in categories:
-                    categories.append(term)
+            categories = list(
+                dict.fromkeys(
+                    tag.get("term")
+                    for tag in root.findall(".//{http://www.w3.org/2005/Atom}category")
+                    if tag.get("term") and tag.get("scheme") == _ARXIV_CATEGORY_SCHEME
+                )
+            )
     except Exception as exc:
         log.warning("arXiv API category lookup failed: %s", exc)
 
@@ -355,13 +220,12 @@ def parse_figures(soup: BeautifulSoup, paper_url: str) -> List[dict]:
             if all(c == "" for c in panel_captions):
                 sub_parts = split_subcaptions(outer_caption)
                 if sub_parts:
-                    while len(sub_parts) < len(panels):
-                        sub_parts.append(("", ""))
-                    panel_captions = [text for _, text in sub_parts[: len(panels)]]
-                    panel_sub_ids = [letter for letter, _ in sub_parts[: len(panels)]]
-                    for i, (label, _text) in enumerate(sub_parts):
-                        if not label:
-                            panel_sub_ids[i] = chr(ord("a") + i)
+                    sub_parts = (sub_parts + [("", "")] * len(panels))[: len(panels)]
+                    panel_captions = [text for _, text in sub_parts]
+                    panel_sub_ids = [
+                        letter or chr(ord("a") + i)
+                        for i, (letter, _) in enumerate(sub_parts)
+                    ]
                 else:
                     panel_sub_ids = [chr(ord("a") + i) for i in range(len(panels))]
                     panel_captions = ["" for _ in panels]
@@ -451,90 +315,20 @@ def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
         for para in soup.find_all("p", class_="ltx_p")
         if para.find_parent("figure") is None
     ]
+    body_texts = list(dict.fromkeys(body_texts))
     for fig_num in figure_numbers:
         key = f"Figure {fig_num}"
         pattern = re.compile(
             rf"\bfig(?:ure)?\.?\s*{re.escape(fig_num)}(?:[a-z]|\([a-z]\)|-[a-z])?\b",
             re.IGNORECASE,
         )
-        for text in body_texts:
-            if pattern.search(text) and text not in references[key]:
-                references[key].append(text)
+        references[key] = [text for text in body_texts if pattern.search(text)]
     return references
 
 
 # ---------------------------------------------------------------------------
 # Table parsing
 # ---------------------------------------------------------------------------
-
-
-def _iter_top_level_rows(table_tag: Tag) -> List[Tag]:
-    """This table's own <tr> elements in document order, without descending
-    into any nested <table> that might live inside a cell."""
-    rows: List[Tag] = []
-    for child in table_tag.find_all(["thead", "tbody", "tfoot", "tr"], recursive=False):
-        if child.name == "tr":
-            rows.append(child)
-        else:
-            rows.extend(child.find_all("tr", recursive=False))
-    return rows
-
-
-def extract_table_grid(table_tag: Tag) -> Tuple[List[dict], int, int, List[dict]]:
-    """
-    Build the full cell grid for *table_tag*, expanding rowspan/colspan
-    bookkeeping so each cell gets correct (row, col) coordinates.
-    Returns (cells, n_rows, n_cols, footnotes). Only the top-left cell of
-    a span is emitted, carrying its span size.
-    """
-    cells: List[dict] = []
-    footnotes: List[dict] = []
-    occupied: dict = {}
-
-    row_idx = 0
-    for tr in _iter_top_level_rows(table_tag):
-        col_idx = 0
-        row_had_cells = False
-        for cell_tag in tr.find_all(["th", "td"], recursive=False):
-            row_had_cells = True
-            while occupied.get((row_idx, col_idx)):
-                col_idx += 1
-
-            colspan = int(cell_tag.get("colspan", 1) or 1)
-            rowspan = int(cell_tag.get("rowspan", 1) or 1)
-
-            text, cell_footnotes = extract_text_and_footnotes(cell_tag)
-            footnotes.extend(cell_footnotes)
-
-            cell = {
-                "row": row_idx,
-                "col": col_idx,
-                "text": text,
-                "is_header": cell_tag.name == "th",
-            }
-            if colspan > 1:
-                cell["colspan"] = colspan
-            if rowspan > 1:
-                cell["rowspan"] = rowspan
-            cells.append(cell)
-
-            for r in range(row_idx, row_idx + rowspan):
-                for c in range(col_idx, col_idx + colspan):
-                    occupied[(r, c)] = True
-
-            col_idx += colspan
-
-        if row_had_cells:
-            row_idx += 1
-
-    n_rows = row_idx
-    n_cols = (max(c for _, c in occupied) + 1) if occupied else 0
-    return cells, n_rows, n_cols, footnotes
-
-
-def _dedupe_footnotes(footnotes: List[dict]) -> List[dict]:
-    """Remove duplicate footnotes (same marker + text), keeping their order."""
-    return list({(fn["marker"], fn["text"]): fn for fn in footnotes}.values())
 
 
 def _split_into_logical_groups(table_fig: Tag) -> List[Tuple[Tag, List[Tag]]]:
@@ -652,13 +446,11 @@ def _append_panel_records(
 
     if all(c == "" for c in panel_captions):
         sub_parts = split_subcaptions(outer_caption)
-        while len(sub_parts) < len(panels):
-            sub_parts.append(("", ""))
-        panel_captions = [text for _, text in sub_parts[: len(panels)]]
-        panel_sub_ids = [letter for letter, _ in sub_parts[: len(panels)]]
-        for i, (label, _text) in enumerate(sub_parts):
-            if not label:
-                panel_sub_ids[i] = chr(ord("a") + i)
+        sub_parts = (sub_parts + [("", "")] * len(panels))[: len(panels)]
+        panel_captions = [text for _, text in sub_parts]
+        panel_sub_ids = [
+            letter or chr(ord("a") + i) for i, (letter, _) in enumerate(sub_parts)
+        ]
     else:
         panel_sub_ids = []
         for sub in panel_captions:
@@ -691,7 +483,7 @@ def _append_panel_records(
                 "n_rows": n_rows,
                 "n_cols": n_cols,
                 "cells": cells,
-                "footnotes": _dedupe_footnotes(fns),
+                "footnotes": dedupe_footnotes(fns),
             }
         )
 
@@ -721,7 +513,7 @@ def _append_single_record(
             "n_rows": n_rows,
             "n_cols": n_cols,
             "cells": cells,
-            "footnotes": _dedupe_footnotes(fns),
+            "footnotes": dedupe_footnotes(fns),
         }
     )
 
@@ -756,39 +548,15 @@ def parse_table_references(soup: BeautifulSoup) -> Dict[int, List[str]]:
         for para in soup.find_all("p", class_="ltx_p")
         if para.find_parent("figure") is None
     ]
+    body_texts = list(dict.fromkeys(body_texts))
     for table_num in table_numbers:
         pattern = re.compile(
             rf"\bTab(?:le|\.)?\s*{table_num}(?:[a-z]|\([a-z]\)|-[a-z])?\b",
             re.IGNORECASE,
         )
-        for text in body_texts:
-            if pattern.search(text) and text not in references[table_num]:
-                references[table_num].append(text)
+        references[table_num] = [text for text in body_texts if pattern.search(text)]
 
     return references
-
-
-# ---------------------------------------------------------------------------
-# Output helpers
-# ---------------------------------------------------------------------------
-
-
-def _tsv_writer(path: Path, fieldnames: List[str]) -> tuple:
-    """Open *path* for appending in TSV mode; write header only if new."""
-    path.parent.mkdir(parents=True, exist_ok=True)
-    is_new = not path.exists()
-    fh = open(path, "a", newline="", encoding="utf-8")
-    writer = csv.DictWriter(fh, fieldnames=fieldnames, delimiter="\t")
-    if is_new:
-        writer.writeheader()
-    return fh, writer
-
-
-def write_tables_jsonl(records: List[dict], path: Path) -> None:
-    path.parent.mkdir(parents=True, exist_ok=True)
-    with open(path, "a", encoding="utf-8") as fh:
-        for rec in records:
-            fh.write(json.dumps(rec, ensure_ascii=False) + "\n")
 
 
 # ---------------------------------------------------------------------------
@@ -853,7 +621,7 @@ def process_paper(
 
     # ------------------------------------------ captions TSV (figures + tables)
     captions_path = output_dir / "captions" / f"{year}_{month}.tsv"
-    cap_fh, cap_writer = _tsv_writer(
+    cap_fh, cap_writer = tsv_writer(
         captions_path,
         fieldnames=[
             "paper_id",
@@ -892,7 +660,7 @@ def process_paper(
 
     # -------------------------------------- references TSV (figures + tables)
     refs_path = output_dir / "references" / f"{year}_{month}.tsv"
-    ref_fh, ref_writer = _tsv_writer(
+    ref_fh, ref_writer = tsv_writer(
         refs_path,
         fieldnames=["paper_id", "item_type", "item_id", "reference_text"],
     )
@@ -924,7 +692,7 @@ def process_paper(
 
     # ----------------------------------------------------------- metadata
     meta_path = output_dir / "metadata" / f"{year}_{month}.tsv"
-    meta_fh, meta_writer = _tsv_writer(
+    meta_fh, meta_writer = tsv_writer(
         meta_path,
         fieldnames=["url", "paper_id", "title", "abstract", "categories"],
     )
