@@ -60,6 +60,10 @@ def test_citations_to_items_that_were_not_kept_are_flagged():
         "A wins [E2], see also [E10] and [E1].", selected(TABLE, PARAGRAPH)
     )
     assert cited == ["E1", "E2", "E10"] and bad == ["E10"]
+    # A name such as E5 outside brackets is not a citation.
+    assert check_citations(
+        "The E5 retriever is best [E1, E2].", selected(TABLE, PARAGRAPH)
+    ) == (["E1", "E2"], [])
 
 
 def test_the_model_sees_the_question_then_each_item_with_its_id():

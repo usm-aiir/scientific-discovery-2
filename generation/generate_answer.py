@@ -2,7 +2,7 @@
 
 The input is select_evidence output: one result in a .json file (from --query) or one per
 line in a .jsonl file (from --input). The model sees the question and every kept
-item (figures as images, with their caption and the sentences that mention them) and is
+item (figures as images, with their caption and paragraphs that mention them) and is
 told to answer from those items only. Any citation that points to no kept item is listed
 under bad_citations.
 
@@ -41,6 +41,8 @@ MODEL, REVISION = (
 )
 MAX_NEW_TOKENS = 800
 CITATION = re.compile(r"\bE(\d+)\b")
+# Ids count as citations only inside brackets: "the E5 model" names a model, not an item.
+BRACKETED = re.compile(r"\[[^\[\]]*\]")
 # Lines at the very end that hold only citations, such as "[E1] [E3]" or "[E1, E2]".
 CITATION_LIST_AT_END = re.compile(r"(\s*\[E\d+(?:,\s*E\d+)*\][\s,;]*)+$")
 
@@ -80,9 +82,12 @@ def build_messages(selected):
 
 
 def check_citations(text, selected):
-    """The ids the answer cites, in order, and those that match no kept item."""
+    """The ids the answer cites in brackets, sorted by number, and those that match no kept item."""
     known = {item["citation_id"] for item in selected["evidence"]}
-    cited = sorted({f"E{n}" for n in CITATION.findall(text)}, key=lambda c: int(c[1:]))
+    cited = sorted(
+        {f"E{n}" for part in BRACKETED.findall(text) for n in CITATION.findall(part)},
+        key=lambda c: int(c[1:]),
+    )
     return cited, [c for c in cited if c not in known]
 
 
