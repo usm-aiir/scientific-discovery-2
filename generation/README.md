@@ -3,7 +3,7 @@
 Writes the answer to a question from the items the orchestrator kept, citing each one as
 [E1], [E2], ...
 
-```
+```text
 question ──► router ──► orchestrator (keeps the useful items) ──► generation ──► answer with citations
 ```
 

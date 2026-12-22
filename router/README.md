@@ -4,7 +4,7 @@ The router reads a question and decides where the answer could be: in **tables**
 **text**, or a mix. It then runs those searches and returns everything they found in one
 package. The orchestrator gets all its search results through the router.
 
-```
+```text
 question ──► router model ──► table search  ─┐
                          ├──► figure search ─┼──► one package of ranked results
                          └──► text search   ─┘

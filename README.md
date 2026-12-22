@@ -6,7 +6,7 @@ writes an answer that cites each one.
 
 ## How a question flows through the system
 
-```
+```text
 question ──► router ──► table search  ─┐
                    ├──► figure search ─┼──► orchestrator ──► generation ──► answer with citations
                    └──► text search   ─┘
