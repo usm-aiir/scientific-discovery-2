@@ -17,18 +17,14 @@ from datetime import datetime, timezone
 from pathlib import Path
 from time import perf_counter
 
+from router.labels import question_file
 from router.routing.data import write_json
 from shared.downloads import file_sha256
 from . import reformulate
 from .llm import DEFAULT_MODEL_DIR as DEFAULT_MODEL, ChatModel
 
 ROOT = Path(__file__).resolve().parents[1]
-QUERIES = Path("/mnt/netstore1_home/behrooz.mansouri/SciDis/SciDis_Queries_Revised")
 SETS = ("table", "figure", "paragraph", "mixed")
-
-
-def question_file(split, qset):
-    return QUERIES / f"{split}_{qset.capitalize()}.json"
 
 
 def load_questions(split, sets, limit=None):

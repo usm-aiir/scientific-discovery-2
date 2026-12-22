@@ -21,6 +21,7 @@ The success rule is written to protocol.json before any search runs.
 """
 
 import argparse
+import itertools
 import json
 from collections import defaultdict
 from datetime import datetime, timezone
@@ -272,15 +273,8 @@ def main(argv=None):
         .splitlines()
     ]
     if args.limit:
-        counts = defaultdict(int)
-        records = [
-            r
-            for r in records
-            if (
-                counts.__setitem__(r["set"], counts[r["set"]] + 1)
-                or counts[r["set"]] <= args.limit
-            )
-        ]
+        seen = defaultdict(itertools.count)
+        records = [r for r in records if next(seen[r["set"]]) < args.limit]
     labels, label_files = {}, {}
     for qset, sources in SET_SOURCES.items():
         for source in sources:
