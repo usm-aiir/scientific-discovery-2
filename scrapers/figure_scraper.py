@@ -90,7 +90,8 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
             return BeautifulSoup(response.text, "html.parser")
 
         except requests.exceptions.HTTPError as exc:
-            status = exc.response.status_code if exc.response else "?"
+            # "is not None" matters: a Response is falsy for any 4xx/5xx status.
+            status = exc.response.status_code if exc.response is not None else "?"
             if status == 404:
                 log.debug("404 – paper does not exist: %s", url)
                 return None
@@ -375,17 +376,22 @@ def parse_figure_references(soup: BeautifulSoup) -> dict[str, list[str]]:
         figure_numbers.append(fig_num)
         references[f"Figure {fig_num}"] = []
 
-    all_paragraphs = soup.find_all("p", class_="ltx_p")
+    if not figure_numbers:
+        return references
+
+    # Extract each paragraph once, not once per item: this is the slow part.
+    body_texts = [
+        " ".join(extract_text_with_math(para).split())
+        for para in soup.find_all("p", class_="ltx_p")
+        if para.find_parent("figure") is None
+    ]
     for fig_num in figure_numbers:
         key = f"Figure {fig_num}"
         pattern = re.compile(
             rf"\bfig(?:ure)?\.?\s*{re.escape(fig_num)}(?:[a-z]|\([a-z]\)|-[a-z])?\b",
             re.IGNORECASE,
         )
-        for para in all_paragraphs:
-            if para.find_parent("figure") is not None:
-                continue
-            text = " ".join(extract_text_with_math(para).split())
+        for text in body_texts:
             if pattern.search(text) and text not in references[key]:
                 references[key].append(text)
 
@@ -696,6 +702,7 @@ def scrape_month(
 
         if not found:
             log.info("No paper at id %s – continuing to next.", paper_id)
+            time.sleep(REQUEST_DELAY_SECONDS)
             continue
 
         processed += 1

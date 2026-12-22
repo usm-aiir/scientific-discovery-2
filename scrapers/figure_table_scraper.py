@@ -118,7 +118,8 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
             return BeautifulSoup(response.text, "html.parser")
 
         except requests.exceptions.HTTPError as exc:
-            status = exc.response.status_code if exc.response else "?"
+            # "is not None" matters: a Response is falsy for any 4xx/5xx status.
+            status = exc.response.status_code if exc.response is not None else "?"
             if status == 404:
                 log.debug("404 – paper does not exist: %s", url)
                 return None
@@ -439,18 +440,22 @@ def parse_figure_references(soup: BeautifulSoup) -> Dict[str, List[str]]:
         figure_numbers.append(fig_num)
         references[f"Figure {fig_num}"] = []
 
-    all_paragraphs = soup.find_all("p", class_="ltx_p")
+    if not figure_numbers:
+        return references
+
+    # Extract each paragraph once, not once per item: this is the slow part.
+    body_texts = [
+        " ".join(extract_text_with_math(para).split())
+        for para in soup.find_all("p", class_="ltx_p")
+        if para.find_parent("figure") is None
+    ]
     for fig_num in figure_numbers:
         key = f"Figure {fig_num}"
         pattern = re.compile(
             rf"\bfig(?:ure)?\.?\s*{re.escape(fig_num)}(?:[a-z]|\([a-z]\)|-[a-z])?\b",
             re.IGNORECASE,
         )
-        for para in all_paragraphs:
-            if para.find_parent("figure") is not None:
-                continue
-            text = extract_text_with_math(para)
-            text = " ".join(text.split())
+        for text in body_texts:
             if pattern.search(text) and text not in references[key]:
                 references[key].append(text)
     return references
@@ -746,16 +751,21 @@ def parse_table_references(soup: BeautifulSoup) -> Dict[int, List[str]]:
 
     references: Dict[int, List[str]] = {n: [] for n in table_numbers}
 
-    all_paragraphs = soup.find_all("p", class_="ltx_p")
+    if not table_numbers:
+        return references
+
+    # Extract each paragraph once, not once per item: this is the slow part.
+    body_texts = [
+        extract_text_and_footnotes(para)[0]
+        for para in soup.find_all("p", class_="ltx_p")
+        if para.find_parent("figure") is None
+    ]
     for table_num in table_numbers:
         pattern = re.compile(
             rf"\bTab(?:le|\.)?\s*{table_num}(?:[a-z]|\([a-z]\)|-[a-z])?\b",
             re.IGNORECASE,
         )
-        for para in all_paragraphs:
-            if para.find_parent("figure") is not None:
-                continue
-            text, _ = extract_text_and_footnotes(para)
+        for text in body_texts:
             if pattern.search(text) and text not in references[table_num]:
                 references[table_num].append(text)
 
@@ -994,6 +1004,7 @@ def scrape_month(
                 year,
                 month,
             )
+            time.sleep(REQUEST_DELAY_SECONDS)
             continue
 
         processed += 1

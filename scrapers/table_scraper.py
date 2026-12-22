@@ -149,7 +149,8 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
             return BeautifulSoup(response.text, "html.parser")
 
         except requests.exceptions.HTTPError as exc:
-            status = exc.response.status_code if exc.response else "?"
+            # "is not None" matters: a Response is falsy for any 4xx/5xx status.
+            status = exc.response.status_code if exc.response is not None else "?"
             if status == 404:
                 log.debug("404 – paper does not exist: %s", url)
                 return None
@@ -779,7 +780,15 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
 
     # --- Step 2: for each label build a search pattern -----------------------
     references: dict = {lbl: [] for lbl in table_labels}
-    all_paragraphs = soup.find_all("p", class_="ltx_p")
+    if not table_labels:
+        return references
+
+    # Extract each paragraph once, not once per item: this is the slow part.
+    body_texts = [
+        extract_text_and_footnotes(para)[0]
+        for para in soup.find_all("p", class_="ltx_p")
+        if para.find_parent("figure") is None
+    ]
 
     for label in table_labels:
         escaped = re.escape(label)
@@ -787,10 +796,7 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
             rf"\bTab(?:le|\.?)?\s*{escaped}(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
             re.IGNORECASE,
         )
-        for para in all_paragraphs:
-            if para.find_parent("figure") is not None:
-                continue
-            text, _ = extract_text_and_footnotes(para)
+        for text in body_texts:
             if pattern.search(text) and text not in references[label]:
                 references[label].append(text)
 
@@ -1153,6 +1159,7 @@ def scrape_month(
 
         if not found:
             log.info("No paper at id %s – continuing to next.", paper_id)
+            time.sleep(REQUEST_DELAY_SECONDS)
             continue
 
         processed += 1
