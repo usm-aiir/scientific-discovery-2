@@ -236,11 +236,7 @@ def body_start(table, alignment):
     if kind == "inferred_hierarchy":
         width = max(map(len, rows))
         return next(index for index, row in enumerate(rows) if len(row) == width)
-    if kind == "source_structure":
-        return min(
-            cell["row"] for cell in table["cells"] if cell.get("is_header") is False
-        )
-    if kind == "flat_first_row":
+    if kind in ("flat_first_row", "source_structure"):
         return 1
     return None
 
