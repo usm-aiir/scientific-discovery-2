@@ -45,10 +45,7 @@ def check(package, question, labels):
     needed = SET_SOURCES[question["set"]]
     trace = {
         "set": question["set"],
-        "query_id": question["query_id"],
         "route": chosen,
-        "status": package["status"],
-        "needed": list(needed),
         "covers_needed": set(needed) <= set(chosen),
         "sources": {},
     }
@@ -60,7 +57,6 @@ def check(package, question, labels):
         entry = {
             "searched": True,
             "status": result["status"],
-            "items": len(result["items"]),
         }
         judged = labels[(question["set"], source)].get(question["query_id"], {})
         if result["status"] == "complete" and any(g >= 1 for g in judged.values()):
@@ -172,7 +168,6 @@ def main(argv=None):
                 except Exception as error:
                     trace = {
                         "set": q["set"],
-                        "query_id": q["query_id"],
                         "route": [],
                         "covers_needed": False,
                         "sources": {},

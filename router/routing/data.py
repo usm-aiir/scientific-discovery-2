@@ -130,7 +130,6 @@ def checkpoint_task(config):
         raise ValueError(
             "Expected a reviewed seven-action routing checkpoint with the saved route order and query length"
         )
-    return ROUTING_TASK
 
 
 def evaluation_coverage(path, split):
@@ -171,7 +170,6 @@ def check_test_coverage(path, allow_partial=False):
         raise ValueError(
             "Test review is incomplete or unverified. Keep it held out; --allow-partial-test explicitly permits scoring the accepted partial snapshot."
         )
-    return info
 
 
 def describe_records(rows):

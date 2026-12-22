@@ -31,7 +31,7 @@ RESULTS_DIR = ROOT / "results"
 
 def checkpoint_file_task(checkpoint):
     """Check that the saved model was built for our routing task."""
-    return checkpoint_task(
+    checkpoint_task(
         SimpleNamespace(**json.loads((Path(checkpoint) / "config.json").read_text()))
     )
 
