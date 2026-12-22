@@ -15,8 +15,8 @@ Output layout
 │   └── <year>/
 │       └── <month>/
 │           └── <paper_id>/
-│               ├── 1.png
-│               ├── 2.png
+│               ├── 1.png          simple figure
+│               ├── 2a.png         panel "a" of figure 2
 │               └── ...
 ├── captions/
 │   └── <year>_<month>.tsv        columns: paper_id, figure_id, sub_id, html_id, caption, sub_caption
@@ -26,7 +26,7 @@ Output layout
 
 Usage
 -----
-    python figure_scraper.py <year> <month>
+    python figure_scraper.py <year> <month> [--max-papers N] [--start-id N]
 
 Example
 -------
@@ -79,9 +79,9 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
     """
     Download *url* and return a BeautifulSoup parse tree.
 
-    Retries up to MAX_RETRIES times on transient HTTP errors (5xx) or
-    connection problems. Returns None if the page does not exist (404)
-    or if every retry attempt fails.
+    Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
+    error except 404. Returns None if the page does not exist (404) or if
+    every attempt fails.
     """
     for attempt in range(1, MAX_RETRIES + 1):
         try:

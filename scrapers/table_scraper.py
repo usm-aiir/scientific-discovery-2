@@ -138,9 +138,9 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
     """
     Download *url* and return a BeautifulSoup parse tree.
 
-    Retries up to MAX_RETRIES times on transient HTTP/connection errors.
-    Returns None immediately on 404 (paper does not exist), or after all
-    retries are exhausted.
+    Makes up to MAX_RETRIES attempts on connection errors and on any HTTP
+    error except 404. Returns None immediately on 404 (paper does not exist),
+    or after every attempt fails.
     """
     for attempt in range(1, MAX_RETRIES + 1):
         try:
@@ -728,14 +728,50 @@ def _roman_to_int(s: str) -> int | None:
 
 
 # Matches the label portion of a table caption, e.g.:
-#   "Table 3"  "TABLE III"  "Table A1"  "Tab. 4b"  "Table B.2"
+#   "Table 3"  "TABLE III"  "Table A1"  "Tab. 4b"  "Table B.2"  "Table A"
+# A label without digits must be uppercase and stand alone, so that ordinary
+# words ("table of", "table is") are not read as labels.
 _CAPTION_LABEL_RE = re.compile(
-    r"\bTab(?:le|\.?)?\s*"  # Tab / Table / Tab.
-    r"([A-Z]\.?)?"  # optional appendix letter prefix (A, B, A.)
-    r"(\d+|[IVXLCDMivxlcdm]+)"  # Arabic digits OR Roman numerals
-    r"(?:[a-z]|\([a-z]\))?",  # optional sub-table suffix
-    re.IGNORECASE,
+    r"\b(?i:Tab(?:le)?)(?:"
+    r"\.?\s*(?:([A-Z])[.-]?)?(\d+)"  # digits, optional appendix letter (A1, B.2)
+    r"|(?:\.\s*|\s+)(?:"
+    r"([IVXLCDM]+)(?:[a-z]|\([a-z]\))?"  # Roman numeral, optional sub-table suffix
+    r"|([A-Z])"  # appendix letter alone
+    r")(?:(?![A-Za-z0-9])|(?=[A-Z][a-z]))"  # end of label, or a caption glued to it
+    r")"
 )
+
+
+def _caption_label(caption: str) -> Optional[str]:
+    """
+    Return the table label in *caption* (``"3"``, ``"III"``, ``"A1"``, ``"A"``),
+    or None when the caption has no label. ``"B.2"`` is returned as ``"B2"``.
+    """
+    m = _CAPTION_LABEL_RE.search(caption)
+    if not m:
+        return None
+    prefix, digits, roman, letter = m.groups()
+    return (prefix or "") + digits if digits else roman or letter
+
+
+def _reference_pattern(label: str) -> re.Pattern:
+    """Build the pattern that finds mentions of the table called *label*."""
+    if label.isdigit():
+        return re.compile(
+            rf"\bTab(?:le|\.?)?\s*{label}(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
+            re.IGNORECASE,
+        )
+    if label[-1].isdigit():  # appendix label: "A1" is also written "A.1" or "A-1"
+        return re.compile(
+            rf"\bTab(?:le|\.?)?\s*{label[0]}[.-]?{label[1:]}"
+            r"(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
+            re.IGNORECASE,
+        )
+    # Letters only: case matters, or "Table I" would also match "table is".
+    return re.compile(
+        rf"\b(?i:Tab(?:le)?)(?:\.\s*|\s+){label}"
+        r"(?:[a-z]|\([a-z]\)|-[A-Za-z])?(?![A-Za-z0-9]|[.-]\d)"
+    )
 
 
 def _parse_table_references(soup: BeautifulSoup) -> dict:
@@ -749,7 +785,7 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
 
     Handles:
     - Arabic numerals:   Table 3, Tab. 3, Tab 3a
-    - Roman numerals:    TABLE I, Table II, Tab. IV
+    - Roman numerals:    TABLE I, Table II, Tab. IV (uppercase only)
     - Appendix prefixes: Table A1, Table B.2, Table A
     """
     # --- Step 1: extract one label per logical table from its caption ---------
@@ -769,14 +805,7 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
                 if figcaption_tag is not None
                 else ""
             )
-            m = _CAPTION_LABEL_RE.search(caption)
-            if m:
-                prefix = (m.group(1) or "").rstrip(".")
-                number = m.group(2)
-                label = f"{prefix}{number}" if prefix else number
-            else:
-                label = str(sequential_idx)
-            table_labels.append(label)
+            table_labels.append(_caption_label(caption) or str(sequential_idx))
 
     # --- Step 2: for each label build a search pattern -----------------------
     references: dict = {lbl: [] for lbl in table_labels}
@@ -791,11 +820,7 @@ def _parse_table_references(soup: BeautifulSoup) -> dict:
     ]
 
     for label in table_labels:
-        escaped = re.escape(label)
-        pattern = re.compile(
-            rf"\bTab(?:le|\.?)?\s*{escaped}(?:[a-z]|\([a-z]\)|[-\.][a-z0-9])?\b",
-            re.IGNORECASE,
-        )
+        pattern = _reference_pattern(label)
         for text in body_texts:
             if pattern.search(text) and text not in references[label]:
                 references[label].append(text)
@@ -839,13 +864,7 @@ def build_table_records(soup: BeautifulSoup, paper_id: str) -> List[dict]:
         # Derive the same label that _parse_table_references extracted from
         # the caption so the lookup matches regardless of numeral style.
         caption = rec.get("caption") or ""
-        m = _CAPTION_LABEL_RE.search(caption)
-        if m:
-            prefix = (m.group(1) or "").rstrip(".")
-            number = m.group(2)
-            label = f"{prefix}{number}" if prefix else number
-        else:
-            label = str(rec["table_num"])
+        label = _caption_label(caption) or str(rec["table_num"])
         rec["references"] = refs_by_label.get(label, [])
     return records
 
@@ -1053,7 +1072,7 @@ def process_paper(
     """
     Fetch a single arXiv paper's ar5iv HTML page, extract all table records,
     and append them to this month's JSONL output file. Also writes one row
-    to the shared metadata TSV (title, abstract, categories) so that
+    to this month's table metadata TSV (title, abstract, categories) so that
     ``table_sampler.py`` can populate those fields without needing a separate
     figure-scraper run.
 

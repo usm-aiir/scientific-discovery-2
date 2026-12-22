@@ -16,7 +16,7 @@ directory (default "<year>_<month>", e.g. "25_04/"):
         tables/
             <paper_id>.json      # {"tables": [...], "table_references": {...}}
         HTMLs/
-            <paper_id>.html      # raw ar5iv HTML
+            <paper_id>.html      # ar5iv page as re-written by the parser, not byte-for-byte
         paragraphs/
             <paper_id>.json      # {"paper_id": ..., "paragraphs": {"<paper_id>_1": "...", ...}}
         metadata/
@@ -146,9 +146,9 @@ def fetch_soup(url: str) -> Optional[Tuple[BeautifulSoup, int]]:
     Download *url* and return (BeautifulSoup parse tree, raw HTML size in
     bytes).
 
-    Retries up to MAX_RETRIES times on transient HTTP errors (5xx) or
-    connection problems. Returns None if every attempt fails (or on a
-    404, which means the paper doesn't exist).
+    Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
+    error except 404. Returns None if every attempt fails (or on a 404,
+    which means the paper doesn't exist).
     """
     for attempt in range(1, MAX_RETRIES + 1):
         try:
@@ -564,6 +564,10 @@ def parse_table_references(soup: BeautifulSoup) -> dict:
 # ---------------------------------------------------------------------------
 
 
+# The scheme URL that identifies arXiv subject categories in the Atom XML.
+_ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
+
+
 def parse_categories(soup: BeautifulSoup, paper_id: str) -> List[str]:
     """Extract arXiv subject categories by cross-referencing the official
     arXiv API (categories aren't present in the ar5iv HTML body)."""
@@ -578,11 +582,12 @@ def parse_categories(soup: BeautifulSoup, paper_id: str) -> List[str]:
             for category_tag in root.findall(
                 ".//{http://www.w3.org/2005/Atom}category"
             ):
-                term = category_tag.get("term")
-                if term and "." in term and term not in categories:
+                term = category_tag.get("term", "")
+                scheme = category_tag.get("scheme", "")
+                if term and scheme == _ARXIV_CATEGORY_SCHEME and term not in categories:
                     categories.append(term)
     except Exception as e:
-        log.warning("arXiv API metadata fallback query failed: %s", e)
+        log.warning("arXiv API category lookup failed: %s", e)
 
     return categories
 
@@ -1055,7 +1060,7 @@ def main() -> None:
         "--output_dir",
         type=str,
         default=None,
-        help="Directory to save .json/.html files into "
+        help="Directory for the figures/, tables/, HTMLs/, paragraphs/ and metadata/ folders "
         "(default: '<year>_<month>', e.g. '25_04')",
     )
     parser.add_argument(
@@ -1090,7 +1095,7 @@ def main() -> None:
     )
 
     print(
-        f"\n\u2705 Done! Check {output_dir}/ for {year}{month}.*.json and .html files"
+        f"\n\u2705 Done! Check the folders in {output_dir}/ for {year}{month}.*.json and .html files"
     )
 
 

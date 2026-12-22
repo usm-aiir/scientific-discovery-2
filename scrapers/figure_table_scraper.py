@@ -6,11 +6,11 @@ Scrapes ar5iv (arXiv) HTML pages for a paper's metadata, figures
 captions, and in-text references to each figure/table — then writes
 everything to a clean, separated file hierarchy.
 
-This file merges the previous `full_ar5ive_scraper.py` (figures +
-metadata) and `table_scraper.py` (tables) into a single pipeline that
+This file covers figures, metadata and tables in a single pipeline that
 fetches each paper's HTML exactly once and fans the results out into
 five clearly separated outputs: metadata, figures (images), table data,
-captions, and references.
+captions, and references. It has its own table parser, which is simpler
+than the one in `table_scraper.py`, so the two can differ on unusual tables.
 
 Output layout
 -------------
@@ -87,7 +87,7 @@ Old_HTML_BASE = "https://arxiv.org/html/"
 REQUEST_DELAY_SECONDS = 1.0
 
 # Retry settings for transient network errors
-MAX_RETRIES = 1
+MAX_RETRIES = 3
 RETRY_BACKOFF_SECONDS = 5.0
 
 logging.basicConfig(
@@ -107,8 +107,8 @@ def fetch_soup(url: str) -> Optional[BeautifulSoup]:
     """
     Download *url* and return a BeautifulSoup parse tree.
 
-    Retries up to MAX_RETRIES times on transient HTTP errors (5xx) or
-    connection problems. A 404 is treated as "paper does not exist" and
+    Makes up to MAX_RETRIES attempts on connection problems and on any HTTP
+    error except 404. A 404 is treated as "paper does not exist" and
     returns None immediately without retrying.
     """
     for attempt in range(1, MAX_RETRIES + 1):
@@ -276,6 +276,10 @@ def parse_title_abstract(soup: BeautifulSoup) -> Tuple[str, str]:
     return title, abstract
 
 
+# The scheme URL that identifies arXiv subject categories in the Atom XML.
+_ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
+
+
 def parse_categories(paper_id: str) -> List[str]:
     """
     Extract arXiv subject categories via the official arXiv API, since
@@ -292,11 +296,12 @@ def parse_categories(paper_id: str) -> List[str]:
             for category_tag in root.findall(
                 ".//{http://www.w3.org/2005/Atom}category"
             ):
-                term = category_tag.get("term")
-                if term and "." in term and term not in categories:
+                term = category_tag.get("term", "")
+                scheme = category_tag.get("scheme", "")
+                if term and scheme == _ARXIV_CATEGORY_SCHEME and term not in categories:
                     categories.append(term)
     except Exception as exc:
-        log.warning("arXiv API metadata fallback query failed: %s", exc)
+        log.warning("arXiv API category lookup failed: %s", exc)
 
     return categories
 
@@ -716,7 +721,7 @@ def _append_single_record(
     records.append(
         {
             "paper_id": paper_id,
-            "table_id": f"Table {table_num}",
+            "table_id": f"{paper_id}_T{table_num}",
             "html_id": wrapper_html_id,
             "table_num": table_num,
             "sub_id": None,
@@ -998,12 +1003,7 @@ def scrape_month(
         found = process_paper(paper_id, year, month, output_dir)
 
         if not found:
-            log.info(
-                "No paper found for id %s – assuming end of %s/%s.",
-                paper_id,
-                year,
-                month,
-            )
+            log.info("No paper at id %s – continuing to next.", paper_id)
             time.sleep(REQUEST_DELAY_SECONDS)
             continue
 
