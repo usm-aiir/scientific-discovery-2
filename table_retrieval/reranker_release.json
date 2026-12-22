@@ -1,5 +1,5 @@
 {
-  "repository": "usm-aiir/scientific-discovery",
+  "repository": "usm-aiir/scientific-discovery-2",
   "tag": "table-reranker-v1",
   "models": {
     "reranker": {

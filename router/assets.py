@@ -22,7 +22,7 @@ from router.routing.data import checkpoint_task, file_hash, write_json
 
 ROOT = Path(__file__).resolve().parent
 MANIFEST = Path(__file__).with_name("release.json")
-REPOSITORY = "usm-aiir/scientific-discovery"
+REPOSITORY = "usm-aiir/scientific-discovery-2"
 DIRECTORIES = {"model": "model/modernbert_v2", "data": "data"}
 MODEL_FILES = (
     "README.md",

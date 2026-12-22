@@ -42,7 +42,7 @@ def main(argv=None):
         pack_release(
             {"adapter": (args.source, "model/colqwen_revised_v1", "figure-adapter")},
             args.output,
-            "usm-aiir/scientific-discovery",
+            "usm-aiir/scientific-discovery-2",
             args.tag,
         )
 

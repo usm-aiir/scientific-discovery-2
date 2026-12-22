@@ -40,7 +40,7 @@ def main(argv=None):
         pack_release(
             {"model": (args.source, "model/paragraph_revised_v1", "text-model")},
             args.output,
-            "usm-aiir/scientific-discovery",
+            "usm-aiir/scientific-discovery-2",
             args.tag,
         )
 

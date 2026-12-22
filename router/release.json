@@ -1,6 +1,6 @@
 {
   "schema_version": 1,
-  "repository": "usm-aiir/scientific-discovery",
+  "repository": "usm-aiir/scientific-discovery-2",
   "tag": "router-v2",
   "assets": {
     "model": {

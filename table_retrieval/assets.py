@@ -64,7 +64,7 @@ def main(argv=None):
                 )
             },
             args.output,
-            "usm-aiir/scientific-discovery",
+            "usm-aiir/scientific-discovery-2",
             args.tag,
         )
 
