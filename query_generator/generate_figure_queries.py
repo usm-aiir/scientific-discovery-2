@@ -72,7 +72,8 @@ import os
 import random
 import re
 import sys
-from collections import defaultdict, deque
+from collections import defaultdict
+from itertools import zip_longest
 
 import pandas as pd
 
@@ -279,6 +280,11 @@ def caption_len_bucket(caption: str, sub_caption: str) -> str:
         return "long"
 
 
+def round_robin(lists: list[list[int]]) -> list[int]:
+    """Take one item from each list in turn until all are used up."""
+    return [i for turn in zip_longest(*lists) for i in turn if i is not None]
+
+
 def build_diverse_candidate_order(
     df: pd.DataFrame,
     target: int,
@@ -326,26 +332,14 @@ def build_diverse_candidate_order(
             by_len[picked_df.loc[idx, "len_bucket"]].append(idx)
         for lb in by_len:
             rng.shuffle(by_len[lb])
-        interleaved = []
-        queues = [
-            deque(by_len[lb]) for lb in ("short", "medium", "long") if by_len.get(lb)
-        ]
-        while any(queues):
-            for q in queues:
-                if q:
-                    interleaved.append(q.popleft())
-        by_category[cat] = interleaved
+        by_category[cat] = round_robin(
+            [by_len[lb] for lb in ("short", "medium", "long") if lb in by_len]
+        )
 
     # Round-robin across categories so no single category dominates the front.
     cat_names = list(by_category.keys())
     rng.shuffle(cat_names)
-    cat_queues = {c: deque(by_category[c]) for c in cat_names}
-
-    order = []
-    while any(cat_queues.values()):
-        for c in cat_names:
-            if cat_queues[c]:
-                order.append(cat_queues[c].popleft())
+    order = round_robin([by_category[c] for c in cat_names])
 
     # Cap to pool_multiplier × target so we don't iterate the full dataset.
     cap = target * pool_multiplier

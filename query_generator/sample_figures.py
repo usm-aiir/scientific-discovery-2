@@ -91,9 +91,7 @@ def parse_args() -> argparse.Namespace:
         help="Output file path (default: <year><month>_sampled_figures.tsv)",
     )
     args = parser.parse_args()
-    args.output_tsv = (
-        args.output_tsv or f"{args.year}{args.month}_sampled_figures.tsv"
-    )
+    args.output_tsv = args.output_tsv or f"{args.year}{args.month}_sampled_figures.tsv"
     return args
 
 
@@ -237,13 +235,10 @@ def sample_figures(merged: pd.DataFrame) -> list[dict]:
     log.info("After category sampling: %d figures.", len(sampled))
 
     # Step 2: deduplicate
-    seen: set[tuple] = set()
-    unique: list[dict] = []
+    by_id: dict[tuple, dict] = {}
     for fig in sampled:
-        key = (fig["paper_id"], fig["figure_id"])
-        if key not in seen:
-            seen.add(key)
-            unique.append(fig)
+        by_id.setdefault((fig["paper_id"], fig["figure_id"]), fig)
+    unique = list(by_id.values())
 
     log.info("After deduplication: %d figures.", len(unique))
 
@@ -255,7 +250,7 @@ def sample_figures(merged: pd.DataFrame) -> list[dict]:
         remaining = [
             _figure_dict(row, sampling_category=_first_category(row["categories"]))
             for _, row in merged.drop_duplicates(["paper_id", "figure_id"]).iterrows()
-            if (row["paper_id"], row["figure_id"]) not in seen
+            if (row["paper_id"], row["figure_id"]) not in by_id
         ]
         log.info(
             "Filling %d remaining slots from %d candidates.", needed, len(remaining)
