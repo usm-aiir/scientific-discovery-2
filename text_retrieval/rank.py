@@ -10,11 +10,14 @@ import json
 import math
 import re
 from collections import defaultdict
+from functools import partial
 from pathlib import Path
 
 import numpy as np
 import torch
 from tqdm import tqdm
+
+from shared.devices import GB, map_on_devices, pick_devices
 
 from . import data  # noqa: F401  (sets HF_HOME before sentence_transformers loads)
 
@@ -38,12 +41,39 @@ def model_label(model_dir):
     return f"{model_dir}@{stamp}"
 
 
-def encode_corpus_chunked(encode_docs, texts, ids, folder, chunk_size, batch_size):
+def load_encoder(model_path, max_seq_length, device):
+    """Load a Sentence-BERT model, in fp16 on a GPU."""
+    from sentence_transformers import SentenceTransformer
+
+    model = SentenceTransformer(model_path, device=device)
+    model.max_seq_length = max_seq_length
+    if device != "cpu":
+        model.half()
+    return model
+
+
+def _encode_chunk(batch_size, model, chunk):
+    """Encode the texts of one chunk and save them to its file."""
+    file, texts = chunk
+    emb = model.encode_document(
+        texts,
+        batch_size=batch_size,
+        show_progress_bar=True,
+        convert_to_numpy=True,
+        normalize_embeddings=True,
+    )
+    tmp = file.with_suffix(".tmp.npy")
+    np.save(tmp, emb.astype(np.float16))
+    tmp.rename(file)  # only a complete chunk gets its final name
+    return file
+
+
+def encode_corpus_chunked(load, texts, ids, folder, chunk_size, batch_size, devices):
     """
     Encode the corpus chunk by chunk, saving each chunk as soon as it is done.
 
-    Chunks are float16 and normalized. Only one chunk is in memory at a time, and chunks
-    already on disk are skipped, so a stopped run continues.
+    Chunks are float16 and normalized, and each is encoded by one of the devices. Chunks
+    already on disk are skipped, so a stopped run continues. load(device) returns the model.
 
     Cache folder: meta.json ({"n", "chunk_size"}), ids.npy, chunk_00000.npy, ...
 
@@ -72,24 +102,18 @@ def encode_corpus_chunked(encode_docs, texts, ids, folder, chunk_size, batch_siz
         meta_file.write_text(json.dumps(meta))
 
     n_chunks = (len(texts) + chunk_size - 1) // chunk_size
-    files = []
-    for c in range(n_chunks):
-        f = folder / f"chunk_{c:05d}.npy"
-        files.append(f)
-        if f.exists():
-            continue
-        start, end = c * chunk_size, min((c + 1) * chunk_size, len(texts))
-        print(f"Encoding chunk {c + 1}/{n_chunks} (items {start:,}-{end - 1:,})")
-        emb = encode_docs(
-            texts[start:end],
-            batch_size=batch_size,
-            show_progress_bar=True,
-            convert_to_numpy=True,
-            normalize_embeddings=True,
-        )
-        tmp = folder / f"chunk_{c:05d}.tmp.npy"
-        np.save(tmp, emb.astype(np.float16))
-        tmp.rename(f)  # only a complete chunk gets its final name
+    files = [folder / f"chunk_{c:05d}.npy" for c in range(n_chunks)]
+    todo = [
+        (f, texts[c * chunk_size : (c + 1) * chunk_size])
+        for c, f in enumerate(files)
+        if not f.exists()
+    ]
+    if todo:
+        print(f"Encoding {len(todo)} of {n_chunks} chunks on {', '.join(devices)}")
+        for f in map_on_devices(
+            load, partial(_encode_chunk, batch_size), todo, devices
+        ):
+            print(f"Saved {f.name}")
     return files
 
 
@@ -131,27 +155,29 @@ def full_rank(model_path, label, ids, texts, queries, args, device):
     dict
         {qid: [(doc_id, score), ...]} best first.
     """
-    from sentence_transformers import SentenceTransformer
-
-    model = SentenceTransformer(model_path, device=device)
-    model.max_seq_length = args.max_seq_length
-    precision = "fp32"
-    if device == "cuda":
-        model.half()
-        precision = "fp16"
-    encode_query = model.encode_query
-    encode_docs = model.encode_document
+    precision = "fp16" if device == "cuda" else "fp32"
+    # Sentence-BERT needs about 4 GB: its weights and one batch.
+    devices = pick_devices(None, 4 * GB) if device == "cuda" else [device]
+    device = devices[0]
+    load = partial(load_encoder, model_path, args.max_seq_length)
+    model = load(device)
 
     folder = cache_folder(
         args.cache_dir, label, f"{args.task}_len{args.max_seq_length}", precision
     )
     print(f"Encoding the full corpus ({len(ids):,} items) -> {folder}")
     chunk_files = encode_corpus_chunked(
-        encode_docs, texts, ids, folder, args.chunk_size, args.encode_batch_size
+        load if len(devices) > 1 else lambda _: model,
+        texts,
+        ids,
+        folder,
+        args.chunk_size,
+        args.encode_batch_size,
+        devices,
     )
 
     qids = list(queries)
-    q_emb = encode_query(
+    q_emb = model.encode_query(
         [queries[q] for q in qids],
         batch_size=args.encode_batch_size,
         convert_to_numpy=True,
