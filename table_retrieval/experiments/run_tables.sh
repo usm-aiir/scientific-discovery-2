@@ -23,11 +23,12 @@ if [[ -f "$index/index.json" ]]; then
     "$python" - "$index" "${EXPERIMENT_DATA_DIR:-}" <<'PY'
 from pathlib import Path
 import sys
-from table_retrieval.data import DEFAULT_DATA_DIR, digest, load_json
+from shared.downloads import file_sha256
+from table_retrieval.data import DEFAULT_DATA_DIR, load_json
 
 index = Path(sys.argv[1])
 data_dir = Path(sys.argv[2]) if sys.argv[2] else DEFAULT_DATA_DIR
-if load_json(index / 'prepared.json')['corpus_sha256'] != digest(data_dir / 'Corpus.json'):
+if load_json(index / 'prepared.json')['corpus_sha256'] != file_sha256(data_dir / 'Corpus.json'):
     raise SystemExit('The saved index uses another corpus. Choose a new EXPERIMENT_RESULTS_DIR.')
 PY
     echo "Using the finished index: $index"
