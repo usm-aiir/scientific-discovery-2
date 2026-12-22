@@ -18,7 +18,7 @@ def text(value):
 
 
 def numeric(value):
-    """True if a cell value looks like a number."""
+    """Return True if a cell value looks like a number."""
     return bool(re.match(r"^\$?[-+]?\d", text(value)))
 
 
@@ -53,7 +53,7 @@ def cell_text(element):
 
 
 def extract_grid(table):
-    """The cells of an HTML table with their row, column and spans, and the number of rows."""
+    """Return the cells of an HTML table with their row, column and spans, and the number of rows."""
     rows = []
     for child in table.find_all(["thead", "tbody", "tfoot", "tr"], recursive=False):
         rows.extend(
@@ -114,7 +114,7 @@ def _cached_sources(path, modified, size):
 
 
 def load_table_sources(table_id, directory=None):
-    """The HTML tables of a table's paper, and the file path; ((), None) when there is no HTML."""
+    """Load the HTML tables of a table's paper, and the file path; ((), None) when there is no HTML."""
     if directory is None:
         return (), None
     paper = table_id.split("::", 1)[0].split("_", 1)[0]
@@ -163,8 +163,11 @@ def header_layout(table):
 
 
 def scraper_header_kind(table):
-    """How the scraper's data shows the header: from its own cell spans, from the first row,
-    as a two-level header over one missing stub column, or not at all (None)."""
+    """Tell how the scraper's data shows the header.
+
+    It is shown by its own cell spans, by the first row, as a two-level header over one
+    missing stub column, or not at all (None).
+    """
     cells, width = table.get("cells"), table.get("n_cols")
     if (
         isinstance(cells, list)
@@ -211,9 +214,12 @@ def scraper_header_kind(table):
 
 
 def body_start(table, alignment):
-    """The first body row of the table (after its header rows), or None if it is unclear.
+    """Return the first body row of the table (after its header rows), or None if it is unclear.
 
-    Raises ValueError when every cell is empty.
+    Raises
+    ------
+    ValueError
+        When every cell is empty.
     """
     rows = table["rows"]
     inferred = header_layout(table)
@@ -286,9 +292,14 @@ def headers_for_column(header_rows, column):
 def column_headers(table, sources):
     """Full header of each column ("nuScenes > 25%") and the number of header rows.
 
-    Uses the paper HTML to undo merged header cells. Returns None unless the table matches
-    exactly one HTML table and every body row has one cell per column (rows holding only a
-    section label are allowed).
+    Uses the paper HTML to undo merged header cells.
+
+    Returns
+    -------
+    dict or None
+        {"columns", "header_rows"}, or None unless the table matches exactly one HTML
+        table and every body row has one cell per column (rows holding only a section
+        label are allowed).
     """
     alignment = find_alignment(table["rows"], sources)
     if alignment is None:

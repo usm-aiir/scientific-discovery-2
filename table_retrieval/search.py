@@ -76,7 +76,7 @@ class TableSearcher:
         )
 
     def search(self, query, table_top_k, *, query_id=None):
-        """The top table_top_k tables for a question, with their rank and score."""
+        """Return the top table_top_k tables for a question, with their rank and score."""
         if not isinstance(query, str) or not query.strip():
             raise ValueError("Enter a nonempty question.")
         started = perf_counter()

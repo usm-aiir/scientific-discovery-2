@@ -1,5 +1,6 @@
-"""Shared helpers for table retrieval: dataset paths, ids, JSON and run files, devices,
-and the Candidate record for a table the search found.
+"""Shared helpers for table retrieval: dataset paths, ids, JSON and run files, devices.
+
+Also the Candidate record for a table the search found.
 """
 
 from collections import defaultdict
