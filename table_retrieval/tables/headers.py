@@ -147,12 +147,7 @@ def header_layout(table):
                 and sum(any(numeric(r[c]) for r in body) for c in range(width))
                 >= width / 2
             ):
-                return dict(
-                    header_row=header_row,
-                    offset=0,
-                    body_start=header_row + 1,
-                    indicator_count=0,
-                )
+                return dict(body_start=header_row + 1)
         elif header_row == 1 and 0 < width - len(header) < width:
             offset = width - len(header)
             indicators = {"", "$\\checkmark$", "✓", "✔", "\\checkmark"}
@@ -163,12 +158,7 @@ def header_layout(table):
                 and all(text(r[c]) in indicators for r in body for c in range(offset))
                 and all(numeric(r[c]) for r in body for c in range(offset, width))
             ):
-                return dict(
-                    header_row=header_row,
-                    offset=offset,
-                    body_start=header_row + 1,
-                    indicator_count=offset,
-                )
+                return dict(body_start=header_row + 1)
     return None
 
 

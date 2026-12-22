@@ -3,7 +3,7 @@ and the Candidate record for a table the search found.
 """
 
 from collections import defaultdict
-from dataclasses import dataclass, asdict
+from dataclasses import dataclass
 from typing import Optional
 import math
 import json
@@ -197,24 +197,6 @@ class Candidate:
                 raise ValueError("Candidate retrieval_score must be a number.")
             if not math.isfinite(self.retrieval_score):
                 raise ValueError("Candidate retrieval_score must be finite.")
-
-    def to_dict(self):
-        return asdict(self)
-
-    @classmethod
-    def from_dict(cls, value):
-        if (
-            not isinstance(value, dict)
-            or "table_id" not in value
-            or "table" not in value
-        ):
-            raise ValueError("Each candidate needs table_id and table fields.")
-        return cls(
-            value["table_id"],
-            value["table"],
-            value.get("retrieval_rank"),
-            value.get("retrieval_score"),
-        )
 
 
 def write_predictions(path, predictions):
