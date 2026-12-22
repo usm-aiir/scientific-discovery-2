@@ -2,9 +2,9 @@
 
 RoutedSearch is what the orchestrator calls. The router model (routing/model.py) picks the
 sources; each source's own search runs (table_retrieval, figure_retrieval, text_retrieval)
-and its results are put in the shared format of contract.py. A source whose files are
-missing is reported as unavailable instead of stopping the others. Model paths, devices
-and how many items to return are in settings.json.
+and its results are put in the shared format of contract.py. A source whose main files (see
+required_files) are missing is reported as unavailable instead of stopping the others. Model
+paths, devices and how many items to return are in settings.json.
 
     python -m router.search --query "How does ...?" --output router/results/example.json
 """
@@ -53,7 +53,7 @@ def _resolve_section(name, section, base):
 
 
 def load_config(path=DEFAULT_CONFIG):
-    """Read the settings and find the files they point to."""
+    """Read and check the settings, and make their paths absolute."""
     path = Path(path).resolve()
     config = json.loads(path.read_text(encoding="utf-8"))
     required = {
@@ -215,10 +215,19 @@ class UnavailableRetriever:
 
 
 def required_files(config):
-    """The files each source needs before it can load."""
+    """The files checked before each source loads.
+
+    Not checked: the figure model named in the figure index's manifest, which can be a Hugging
+    Face id. If it cannot be loaded, starting the system fails.
+    """
+    from table_retrieval.tables.reranker import DEFAULT_MODEL
+
     figure, text = config["figure"], config["text"]
+    table = [Path(config["stage1_index"]) / "prepared.json"]
+    if config["stage1_rerank"]:
+        table.append(Path(DEFAULT_MODEL))
     return {
-        "table": [Path(config["stage1_index"]) / "prepared.json"],
+        "table": table,
         "figure": [Path(figure["index"]) / "manifest.json"],
         "text": [
             Path(text["model"]),
@@ -229,7 +238,7 @@ def required_files(config):
 
 
 def missing_sources(config):
-    """{source: reason} for every source whose files are not all there."""
+    """{source: reason} for every source with a file from required_files missing."""
     missing = {}
     for source, paths in required_files(config).items():
         absent = [str(p) for p in paths if not p.exists()]

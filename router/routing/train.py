@@ -36,11 +36,13 @@ REVISION = "8949b909ec900327062f0ebf497f51aef5e6f0c8"
 def main(argv=None):
     """Check the data, train the router and save the chosen model."""
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--train-file", type=Path)
+    parser.add_argument(
+        "--train-file", type=Path, help="Training data; default: router/data/Train.json"
+    )
     parser.add_argument(
         "--val-file",
         type=Path,
-        help="Validation data for checkpoint selection; default: data/Val.json. Never Test.",
+        help="Validation data for checkpoint selection; default: router/data/Val.json. Never Test.",
     )
     parser.add_argument(
         "--check-data",

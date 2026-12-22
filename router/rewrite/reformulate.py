@@ -7,9 +7,10 @@ Two modes:
              searched; sub-questions only add results. A simple question should come back
              unchanged.
 
-Gemma's reply is checked before use: it must be valid JSON, add no new numbers, and keep
-every name, number, symbol, quoted phrase and "not" of the question. If a check fails we use
-the original question and record why. The example questions in the prompts come from Train only.
+Gemma's reply is checked before use: it must be valid JSON, add no new numbers, and keep every
+number, quoted phrase, negation and name-like token of the question (one with a digit, an
+underscore, or capitals after its first letter, such as MAGVIT-v2 or G_eff). Plain capitalized
+names such as Llama are not checked. If a check fails we use the original question and record why. The example questions in the prompts come from Train only.
 """
 
 import json
@@ -145,7 +146,7 @@ def numbers(text):
 
 
 def is_identifier(token):
-    """A digit, an underscore, a capital after the first character, or all capitals: a name or symbol."""
+    """Looks like a name or symbol: a digit, an underscore, or a capital after the first character."""
     return (
         any(c.isdigit() or c == "_" for c in token)
         or any(c.isupper() for c in token[1:])
@@ -154,7 +155,7 @@ def is_identifier(token):
 
 
 def protected_terms(question):
-    """Names, symbols, numbers, quoted phrases and negations a reformulation must keep."""
+    """Name-like tokens (is_identifier), numbers, quoted phrases and negations a reformulation must keep."""
     terms = {t for t in re.findall(TOKEN, question) if is_identifier(t)} | numbers(
         question
     )

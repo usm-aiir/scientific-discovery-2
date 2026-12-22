@@ -70,7 +70,7 @@ def validate_header(package):
     routing = package.get("routing")
     if not isinstance(routing, dict) or routing.get("route") not in ROUTES:
         raise ValueError("Expected one of the seven routing choices")
-    if package.get("status") not in RESULT_STATUSES:
+    if package.get("status") not in PACKAGE_STATUSES:
         raise ValueError("Unknown retrieval status")
     if not isinstance(package.get("modalities"), dict):
         raise ValueError("A retrieval package needs its source results")

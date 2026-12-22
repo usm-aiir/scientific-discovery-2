@@ -1,7 +1,7 @@
-"""Download the pinned version of the Gemma-4-E4B chat model, and load it on one GPU.
+"""Download the pinned version of the Gemma-4-E4B chat model for the rewrite experiment.
 
-The rewrite experiment uses it (llm.py loads the same folder). Download once before the
-first run (about 16 GB, no GPU needed):
+The experiment loads the downloaded folder through llm.py; GemmaModel below is a standalone
+loader that nothing else uses. Download once before the first run (about 16 GB, no GPU needed):
 
     python -m router.rewrite.gemma --download
 """
@@ -65,7 +65,7 @@ def download(path=DEFAULT_PATH):
 
 
 class GemmaModel:
-    """The pinned Gemma on one GPU; load() checks the files and free memory first."""
+    """The pinned Gemma on one GPU; load() checks the GPU, the files and free memory first."""
 
     def __init__(self, settings):
         self.settings = dict(settings)
@@ -80,7 +80,10 @@ class GemmaModel:
         }
 
     def check_environment(self):
-        """The GPU supports bf16 and the downloaded files match the pinned revision."""
+        """The GPU supports bf16, prepared.json names the pinned revision, and the weights file exists.
+
+        The weights are not hashed again.
+        """
         import torch
 
         device = torch.device(self.settings["device"])

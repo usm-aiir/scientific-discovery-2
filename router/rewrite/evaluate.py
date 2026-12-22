@@ -11,8 +11,9 @@ only the queries change. Six ways of searching ("arms") are compared:
   all_anchored     the same, anchored weights
 
 The lists of one arm are merged with reciprocal rank fusion (fusion.py). For tables, the
-merged top 10 is reranked with the original question. Each arm is compared with original
-question by question (nDCG@5/@10, recall@5/@10, MRR@10, bootstrap confidence intervals).
+merged top 10 is reranked with the original question. Every arm gets mean nDCG@5/@10,
+recall@5/@10 and MRR@10. It is also compared with original question by question, with bootstrap
+confidence intervals: nDCG@5, recall@5 and nDCG@10 (nDCG@5 and recall@5 for the Mixed average).
 The success rule is written to protocol.json before any search runs.
 
     python -m router.rewrite.evaluate router/results/reformulation_val_<time> --device cuda:1
@@ -252,7 +253,7 @@ def main(argv=None):
         and not (Path(config["figure"]["index"]) / "manifest.json").exists()
     ):
         parser.error(
-            f"The figure index is not built yet ({config['figure']['index']}); "
+            f"Figure index not found ({config['figure']['index']}); "
             "leave figure out with --sources table text"
         )
     stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
@@ -298,7 +299,7 @@ def main(argv=None):
             "limit": args.limit,
             "smoke_only": args.limit is not None,
             "routing": "bypassed: each question searched in the sources that hold its answer",
-            "fusion": "reciprocal rank fusion, k=60, original question always included; *_equal: equal "
+            "fusion": "reciprocal rank fusion, k=60, original question included in every arm except rewrite; *_equal: equal "
             "weights; *_anchored: question weight 1, each of n sub-questions 1/n",
             "selection": "the best arm is chosen on Val; only that arm is run on Test, once",
             "depth": {
