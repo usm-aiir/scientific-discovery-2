@@ -7,18 +7,21 @@ likely relevant. The generator then cites them by these numbers.
     python -m orchestrator.select_evidence --query "..." --output selected.json
     python -m orchestrator.select_evidence --input packages.jsonl --output selected.jsonl
 
---query searches with the router first; --input reads saved retrieval packages, one per line.
+--query searches with the router first; --input reads saved retrieval packages, one per line,
+and shares them between all GPUs with enough free memory (shared/devices.py) or those in --device.
 """
 
 import argparse
 import json
+from functools import partial
 from pathlib import Path
 
 from router.contract import validate_package
 
+from shared.devices import map_on_devices, model_memory, pick_devices
 from shared.downloads import hf_model
 
-from .relevance import RelevanceJudge
+from .relevance import WORKING_GB, RelevanceJudge
 
 JUDGE_SETTINGS = Path(__file__).with_name("settings.json")
 
@@ -101,6 +104,10 @@ def select_evidence(package, judge, keep_threshold):
     }
 
 
+def _select(keep_threshold, judge, package):
+    return select_evidence(package.get("package", package), judge, keep_threshold)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -118,6 +125,12 @@ def main(argv=None):
         help="New .json (--query) or .jsonl (--input) file",
     )
     parser.add_argument("--settings", type=Path, default=JUDGE_SETTINGS)
+    parser.add_argument(
+        "--device",
+        nargs="+",
+        help="One or more GPUs (default: the one in the settings for --query, all with enough "
+        "free memory for --input)",
+    )
     args = parser.parse_args(argv)
     if args.output.exists():
         parser.error("Output exists; choose a fresh path")
@@ -137,16 +150,20 @@ def main(argv=None):
             for line in args.input.open(encoding="utf-8")
             if line.strip()
         )
-    judge = RelevanceJudge(
-        hf_model(settings["model"], settings["revision"]), settings["device"]
+    model = hf_model(settings["model"], settings["revision"])
+    requested = args.device
+    if requested is None and args.query:
+        requested = [settings["device"]]
+    results = map_on_devices(
+        partial(RelevanceJudge, model),
+        partial(_select, settings["keep_threshold"]),
+        packages,
+        pick_devices(requested, model_memory(model, WORKING_GB)),
     )
 
     args.output.parent.mkdir(parents=True, exist_ok=True)
     with args.output.open("x", encoding="utf-8") as out:
-        for package in packages:
-            selected = select_evidence(
-                package.get("package", package), judge, settings["keep_threshold"]
-            )
+        for selected in results:
             if args.query:
                 json.dump(selected, out, indent=2, ensure_ascii=False)
             else:

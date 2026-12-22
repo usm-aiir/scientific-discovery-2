@@ -3,10 +3,11 @@ r"""Run one judge model on every item of a judge set and save its scores.
 The score of an item is p_yes: how likely the model thinks the item helps answer the
 question. score_judge.py then compares these scores with the labels. Running again with the
 same --output continues where it stopped, and --reuse copies scores from an earlier run of
-the same model and prompt.
+the same model and prompt. The questions are shared between all GPUs with enough free memory
+(shared/devices.py).
 
     python -m orchestrator.evaluation.run_judge --judge-set <folder> --model <model folder> \
-        --output <run folder> [--device cuda:0] [--limit 5] [--reuse <earlier run> ...]
+        --output <run folder> [--device cuda:0 cuda:1] [--limit 5] [--reuse <earlier run> ...]
 """
 
 import argparse
@@ -15,9 +16,23 @@ import subprocess
 import time
 from collections import Counter
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 
-from ..relevance import MAX_IMAGE_SIDE, MAX_ITEM_CHARS, PROMPT, RelevanceJudge
+from shared.devices import map_on_devices, model_memory, pick_devices
+
+from ..relevance import (
+    MAX_IMAGE_SIDE,
+    MAX_ITEM_CHARS,
+    PROMPT,
+    WORKING_GB,
+    RelevanceJudge,
+)
+
+
+def _score_items(judge, work):
+    question, items = work
+    return {key: judge.score(question, item) for key, item in items.items()}
 
 
 def main(argv=None):
@@ -27,7 +42,11 @@ def main(argv=None):
     parser.add_argument("--judge-set", type=Path, required=True)
     parser.add_argument("--model", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
-    parser.add_argument("--device", default="cuda:0")
+    parser.add_argument(
+        "--device",
+        nargs="+",
+        help="One or more GPUs (default: all with enough free memory)",
+    )
     parser.add_argument(
         "--limit", type=int, help="Questions per type, for a quick check"
     )
@@ -39,6 +58,7 @@ def main(argv=None):
         help="Earlier runs of the same model and prompt",
     )
     args = parser.parse_args(argv)
+    devices = pick_devices(args.device, model_memory(args.model, WORKING_GB))
 
     args.output.mkdir(parents=True, exist_ok=True)
     out_file = args.output / "scores.jsonl"
@@ -58,7 +78,7 @@ def main(argv=None):
         "created_utc": datetime.now(timezone.utc).isoformat(),
         "judge_set": str(args.judge_set.resolve()),
         "model": str(args.model.resolve()),
-        "device": args.device,
+        "device": " ".join(devices),
         "limit": args.limit,
         "prompt": PROMPT,
         "max_item_chars": MAX_ITEM_CHARS,
@@ -89,12 +109,8 @@ def main(argv=None):
         protocol["reused_from"] = [str(run.resolve()) for run in args.reuse]
         (args.output / "protocol.json").write_text(json.dumps(protocol, indent=2))
 
-    judge = RelevanceJudge(args.model, args.device)
-    per_type, start, n_items = Counter(), time.time(), 0
-    with (
-        (args.judge_set / "packages.jsonl").open(encoding="utf-8") as source,
-        out_file.open("a", encoding="utf-8") as out,
-    ):
+    per_type, todo, work = Counter(), [], []
+    with (args.judge_set / "packages.jsonl").open(encoding="utf-8") as source:
         for line in source:
             record = json.loads(line)
             qtype = record["question_type"]
@@ -103,21 +119,34 @@ def main(argv=None):
                 "query_id"
             ] in done:
                 continue
-            scores = {}
-            for modality, result in record["package"]["modalities"].items():
-                for item in result["items"]:
-                    key = f"{modality}:{item['item_id']}"
-                    if (record["query_id"], key) in reused:
-                        scores[key] = dict(
-                            reused[(record["query_id"], key)], reused=True
-                        )
-                        continue
-                    scores[key] = judge.score(record["query"], item)
-                    n_items += 1
+            items = {
+                f"{modality}:{item['item_id']}": item
+                for modality, result in record["package"]["modalities"].items()
+                for item in result["items"]
+            }
+            # Scores to reuse are filled in here; the others stay None until judged.
+            scores = {
+                key: dict(reused[(record["query_id"], key)], reused=True)
+                if (record["query_id"], key) in reused
+                else None
+                for key in items
+            }
+            todo.append((record["query_id"], qtype, scores))
+            new = {key: items[key] for key, score in scores.items() if score is None}
+            work.append((record["query"], new))
+
+    start, n_items = time.time(), 0
+    judged = map_on_devices(
+        partial(RelevanceJudge, args.model), _score_items, work, devices
+    )
+    with out_file.open("a", encoding="utf-8") as out:
+        for n, ((query_id, qtype, scores), new) in enumerate(zip(todo, judged), 1):
+            scores.update(new)
+            n_items += len(new)
             out.write(
                 json.dumps(
                     {
-                        "query_id": record["query_id"],
+                        "query_id": query_id,
                         "question_type": qtype,
                         "scores": scores,
                     }
@@ -125,9 +154,9 @@ def main(argv=None):
                 + "\n"
             )
             out.flush()
-            if per_type.total() % 25 == 0:
+            if n % 25 == 0:
                 print(
-                    f"  {per_type.total()} questions, {n_items} items, "
+                    f"  {n} questions, {n_items} items, "
                     f"{(time.time() - start) / max(n_items, 1):.2f} s/item",
                     flush=True,
                 )

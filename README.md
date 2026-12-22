@@ -93,8 +93,10 @@ python -m orchestrator.select_evidence --query "How does REGEN compare with MAGV
 python -m generation.generate_answer --input selected.json --output answer.jsonl
 ```
 
-The GPUs each part uses are set in `router/settings.json` and `orchestrator/settings.json`;
-the answer model uses `cuda:0` unless you add `--device cuda:1`.
+The GPUs each part uses for one question are set in `router/settings.json` and
+`orchestrator/settings.json`; the answer model uses the first GPU with enough free memory
+unless you add `--device cuda:1`. Runs over a file of questions use all GPUs with enough free
+memory.
 
 ## Data
 
