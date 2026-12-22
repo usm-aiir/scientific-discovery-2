@@ -268,7 +268,7 @@ ARXIV_API_DELAY_SECONDS = 3.0
 _ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
 
 
-def parse_categories(soup: BeautifulSoup, paper_id: str) -> list[str]:
+def parse_categories(paper_id: str) -> list[str]:
     """
     Fetch arXiv subject categories for *paper_id* via the official arXiv API.
 
@@ -356,7 +356,7 @@ def process_paper(
     title, abstract = parse_title_abstract(soup)
     figures = parse_figures(soup, paper_url)
     fig_references = parse_figure_references(soup)
-    categories = parse_categories(soup, full_id)
+    categories = parse_categories(full_id)
 
     # Skip papers where ar5iv returned a page but has no parseable content.
     # This avoids writing empty rows to the metadata/captions/references TSVs.
@@ -554,31 +554,6 @@ def scrape_month(
         time.sleep(REQUEST_DELAY_SECONDS)
 
     log.info("Done. Processed %d paper(s) for %s/%s.", processed, year, month)
-
-
-def scrape_range(
-    years: list[str],
-    months: list[str],
-    output_dir: Path,
-    max_papers_per_month: Optional[int] = None,
-) -> None:
-    """
-    Scrape every (year, month) combination in *years* × *months*.
-
-    Parameters
-    ----------
-    years:
-        List of two-digit year strings, e.g. ``["24", "25"]``.
-    months:
-        List of two-digit month strings, e.g. ``["01", "02", ..., "12"]``.
-    output_dir:
-        Root directory for all output files.
-    max_papers_per_month:
-        Cap on papers scraped per month. Useful for testing.
-    """
-    for year in years:
-        for month in months:
-            scrape_month(year, month, output_dir, max_papers=max_papers_per_month)
 
 
 # ---------------------------------------------------------------------------

@@ -354,7 +354,7 @@ def _extract_table_rows(table_tag: Tag) -> List[List[str]]:
     return rows
 
 
-def parse_tables(soup: BeautifulSoup, paper_url: str) -> List[dict]:
+def parse_tables(soup: BeautifulSoup) -> List[dict]:
     """Extract every top-level table (and its sub-tables, if any) as one row
     per sub-table: {table_id, sub_id, rows, caption, sub_caption}.
 
@@ -536,7 +536,7 @@ def parse_table_references(soup: BeautifulSoup) -> dict:
 _ARXIV_CATEGORY_SCHEME = "http://arxiv.org/schemas/atom"
 
 
-def parse_categories(soup: BeautifulSoup, paper_id: str) -> List[str]:
+def parse_categories(paper_id: str) -> List[str]:
     """Extract arXiv subject categories by cross-referencing the official
     arXiv API (categories aren't present in the ar5iv HTML body)."""
     categories: List[str] = []
@@ -805,9 +805,9 @@ def process_paper(
     title, abstract = parse_title_abstract(soup)
     figures = parse_figures(soup, paper_url)
     figure_references = parse_figure_references(soup)
-    tables = parse_tables(soup, paper_url)
+    tables = parse_tables(soup)
     table_references = parse_table_references(soup)
-    categories = parse_categories(soup, full_id)
+    categories = parse_categories(full_id)
     paragraphs = extract_paragraphs(soup)
 
     # ------------------------------------------------------------------ HTML
@@ -960,21 +960,6 @@ def scrape_month(
         time.sleep(delay)
 
     log.info("Done. Processed %d paper(s) for %s/%s.", processed, year, month)
-
-
-def scrape_range(
-    years: List[str],
-    months: List[str],
-    output_dir: Optional[Path] = None,
-    max_papers_per_month: Optional[int] = None,
-    delay: float = REQUEST_DELAY_SECONDS,
-) -> None:
-    """Scrape every (year, month) combination in years x months."""
-    for year in years:
-        for month in months:
-            scrape_month(
-                year, month, output_dir, max_papers=max_papers_per_month, delay=delay
-            )
 
 
 # ---------------------------------------------------------------------------

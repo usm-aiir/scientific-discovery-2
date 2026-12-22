@@ -896,31 +896,6 @@ def scrape_month(
     log.info("Done. Processed %d paper(s) for %s/%s.", processed, year, month)
 
 
-def scrape_range(
-    years: List[str],
-    months: List[str],
-    output_dir: Path,
-    max_papers_per_month: Optional[int] = None,
-) -> None:
-    """
-    Scrape every (year, month) combination in *years* × *months*.
-
-    Parameters
-    ----------
-    years:
-        List of two-digit year strings, e.g. ``["24", "25"]``.
-    months:
-        List of two-digit month strings, e.g. ``["01", "02", ..., "12"]``.
-    output_dir:
-        Root directory for all output files.
-    max_papers_per_month:
-        Cap on papers scraped per month. Useful for testing.
-    """
-    for year in years:
-        for month in months:
-            scrape_month(year, month, output_dir, max_papers=max_papers_per_month)
-
-
 # ---------------------------------------------------------------------------
 # Category backfill
 # ---------------------------------------------------------------------------

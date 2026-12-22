@@ -92,7 +92,6 @@ from common import (
 # ---------------------------------------------------------------------------
 
 ARXIV_HTML_BASE = "https://ar5iv.labs.arxiv.org/html/"
-Old_HTML_BASE = "https://arxiv.org/html/"
 
 # How long to wait between papers so we don't hammer the server
 REQUEST_DELAY_SECONDS = 1.0
