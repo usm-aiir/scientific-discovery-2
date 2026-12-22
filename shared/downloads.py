@@ -167,13 +167,11 @@ def fetch(manifest, part, target, source_dir):
         )
 
 
-def download_release(manifest_path, root, *, only=None, source_dir=None):
+def download_release(manifest_path, root, *, source_dir=None):
     """Download the models listed in a release.json into root, checking every file."""
     manifest = json.loads(Path(manifest_path).read_text())
     root = Path(root)
     for key, model in manifest["models"].items():
-        if only not in (None, key):
-            continue
         for name in (
             model["directory"],
             *model["files"],

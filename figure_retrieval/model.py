@@ -54,7 +54,6 @@ def set_query_prefix(processor, prefix):
     """
     processor.query_prefix = prefix
     print(f"[QUERY PREFIX] using {prefix!r}")
-    return processor
 
 
 def save_adapter_settings(adapter_dir, **settings):
