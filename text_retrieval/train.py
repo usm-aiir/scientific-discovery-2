@@ -10,6 +10,7 @@ import json
 import os
 import random
 from collections import defaultdict
+from itertools import islice, zip_longest
 
 import matplotlib
 import torch
@@ -73,18 +74,12 @@ def prepare_training_samples(
         for pairs in groups.values():
             rng.shuffle(pairs)
 
-        cap = (
-            max_triplets_per_query
-            if max_triplets_per_query is not None
-            else float("inf")
+        # one pair from each group in turn
+        turns = zip_longest(*map(reversed, groups.values()))
+        chosen = islice(
+            (pair for turn in turns for pair in turn if pair is not None),
+            max_triplets_per_query,
         )
-        chosen, pools = [], [list(p) for p in groups.values()]
-        while pools and len(chosen) < cap:  # one pair from each group in turn
-            for pool in pools:
-                if len(chosen) >= cap:
-                    break
-                chosen.append(pool.pop())
-            pools = [p for p in pools if p]
         samples += [(query, corpus[a], corpus[b]) for a, b in chosen]
     if not_in_corpus:
         print(

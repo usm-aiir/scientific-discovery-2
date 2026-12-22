@@ -115,10 +115,8 @@ def iter_items(data):
             )
             refs = []
             if fig.get("figure_id") is not None:
-                for r in refs_by_figure.get(f"Figure {fig['figure_id']}", []) or []:
-                    r = (r or "").strip()
-                    if r and r not in refs:
-                        refs.append(r)
+                raw = refs_by_figure.get(f"Figure {fig['figure_id']}", []) or []
+                refs = list(dict.fromkeys(t for r in raw if (t := (r or "").strip())))
             yield (
                 str(fig["image_id"]),
                 "\n\n".join([head] + refs[:MAX_FIG_REFS]).strip(),
