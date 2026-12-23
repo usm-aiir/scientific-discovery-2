@@ -3,9 +3,10 @@
 Searching is cheap and Gemma is slow, so Gemma runs once here and evaluate.py replays the
 saved reformulations as often as needed. The replies go to a new folder,
 router/results/reformulation_<split>_<time>/, one line per question. Test is refused, so it
-stays untouched until the final comparison.
+stays untouched until the final comparison. The batches are shared between all GPUs with
+enough free memory (shared/devices.py).
 
-    python -m router.rewrite.generate --device cuda:1                 # all four Val sets
+    python -m router.rewrite.generate                                 # all four Val sets
     python -m router.rewrite.generate --device cuda:1 --limit 8       # quick look
     python -m router.rewrite.generate --resume router/results/reformulation_val_...
 """
@@ -14,11 +15,13 @@ import argparse
 import json
 from collections import Counter
 from datetime import datetime, timezone
+from functools import partial
 from pathlib import Path
 from time import perf_counter
 
 from router.labels import question_file
 from router.routing.data import write_json
+from shared.devices import map_on_devices, model_memory, pick_devices
 from shared.downloads import file_sha256
 from . import reformulate
 from .llm import DEFAULT_MODEL_DIR as DEFAULT_MODEL, ChatModel
@@ -38,6 +41,16 @@ def load_questions(split, sets, limit=None):
     return rows
 
 
+def _load(model, device):
+    chat = ChatModel(model, device)
+    chat.load()
+    return reformulate.Reformulator(chat)
+
+
+def _reformulate(reformulator, questions):
+    return {mode: reformulator.run(mode, questions) for mode in reformulate.MODES}
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
@@ -45,7 +58,11 @@ def main(argv=None):
     parser.add_argument("--split", default="Val", choices=["Val", "Train"])
     parser.add_argument("--sets", nargs="+", default=list(SETS), choices=SETS)
     parser.add_argument("--model", type=Path, default=DEFAULT_MODEL)
-    parser.add_argument("--device", default="cuda:0")
+    parser.add_argument(
+        "--device",
+        nargs="+",
+        help="One or more GPUs (default: all with enough free memory)",
+    )
     parser.add_argument("--batch-size", type=int, default=16)
     parser.add_argument(
         "--limit",
@@ -77,7 +94,6 @@ def main(argv=None):
             parser.error(f"{output} exists; choose a new folder or use --resume")
 
     rows = load_questions(args.split, args.sets, args.limit)
-    chat = ChatModel(args.model, args.device)
     hashes = {qset: file_sha256(question_file(args.split, qset)) for qset in args.sets}
     if args.resume:
         if protocol["question_sha256"] != hashes:
@@ -92,7 +108,7 @@ def main(argv=None):
                 "limit": args.limit,
                 "questions": len(rows),
                 "question_sha256": hashes,
-                "model": chat.provenance,
+                "model": ChatModel(args.model).provenance,
                 "prompts": {
                     "rewrite": reformulate.REWRITE_PROMPT,
                     "decompose": reformulate.DECOMPOSE_PROMPT,
@@ -119,15 +135,21 @@ def main(argv=None):
         flush=True,
     )
 
-    reformulator = reformulate.Reformulator(chat)
-    started = perf_counter()
+    batches = [
+        todo[start : start + args.batch_size]
+        for start in range(0, len(todo), args.batch_size)
+    ]
+    replies = []
+    if batches:
+        # ChatModel refuses a GPU without its weights and 4 GB free.
+        devices = pick_devices(args.device, model_memory(args.model, 4))
+        questions = [[r["question"] for r in batch] for batch in batches]
+        _, replies = map_on_devices(
+            partial(_load, args.model), _reformulate, questions, devices
+        )
+    started, n = perf_counter(), 0
     with path.open("a", encoding="utf-8") as stream:
-        for start in range(0, len(todo), args.batch_size):
-            batch = todo[start : start + args.batch_size]
-            questions = [r["question"] for r in batch]
-            records = {
-                mode: reformulator.run(mode, questions) for mode in reformulate.MODES
-            }
+        for batch, records in zip(batches, replies):
             for i, row in enumerate(batch):
                 stream.write(
                     json.dumps(
@@ -137,7 +159,7 @@ def main(argv=None):
                     + "\n"
                 )
             stream.flush()
-            n = start + len(batch)
+            n += len(batch)
             rate = n / (perf_counter() - started)
             print(
                 f"  {n}/{len(todo)} | {rate:.2f} questions/s | ETA {(len(todo) - n) / rate / 60:.0f} min",
