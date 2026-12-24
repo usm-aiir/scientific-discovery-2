@@ -16,6 +16,7 @@ include = [
   "orchestrator",
   "orchestrator.evaluation",
   "generation",
+  "backend",
   "shared",
   "figure_retrieval",
   "text_retrieval",
@@ -38,7 +39,7 @@ text_retrieval = ["release.json"]
 
 [tool.pytest.ini_options]
 # python -m pytest runs every part's tests on the CPU; python -m pytest -m gpu runs the real models.
-testpaths = ["router", "table_retrieval", "figure_retrieval", "text_retrieval", "orchestrator", "generation", "shared", "tests"]
+testpaths = ["router", "table_retrieval", "figure_retrieval", "text_retrieval", "orchestrator", "generation", "backend", "shared", "tests"]
 pythonpath = ["."]
 addopts = "--import-mode=importlib -m 'not gpu'"
 markers = ["gpu: needs the real models and GPUs (slow)"]

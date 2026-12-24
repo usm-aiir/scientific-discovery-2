@@ -1,0 +1,26 @@
+.git
+.env
+**/*.local
+**/node_modules
+**/dist
+**/dist-ssr
+**/.output
+**/.nitro
+**/.tanstack
+**/.vinxi
+**/.wrangler
+**/.vscode
+**/.DS_Store
+**/Dockerfile
+**/__pycache__
+**/tests
+.claude
+# Models, data and results are mounted or stay outside the images.
+arxiv_data
+router/data
+router/model
+router/results
+table_retrieval/model
+table_retrieval/results
+figure_retrieval/model
+text_retrieval/model

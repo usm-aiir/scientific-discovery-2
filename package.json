@@ -1,0 +1,8 @@
+{
+  "name": "sciencemex",
+  "private": true,
+  "workspaces": [
+    "api-gateway",
+    "frontend"
+  ]
+}

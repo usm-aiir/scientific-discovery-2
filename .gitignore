@@ -56,3 +56,9 @@ local_docs/
 
 # Local agent guidance
 AGENTS.md
+
+# Web app (frontend/ and api-gateway/).
+node_modules/
+.tanstack/
+.output/
+.nitro/

@@ -1,0 +1,45 @@
+services:
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    ports:
+      - "3000:3000"
+    environment:
+      UPSTREAM_API_GATEWAY_URL: http://api-gateway:3000
+    depends_on:
+      api-gateway:
+        condition: service_healthy
+    restart: unless-stopped
+  api-gateway:
+    build:
+      context: .
+      dockerfile: api-gateway/Dockerfile
+    ports:
+      - "3001:3000"
+    environment:
+      BACKEND_URL: http://backend:8000
+    restart: unless-stopped
+  backend:
+    build:
+      context: .
+      dockerfile: backend/Dockerfile
+    # Your own user, so the container can read the models and papers: BACKEND_USER="$(id -u):$(id -g)"
+    user: ${BACKEND_USER:?Set BACKEND_USER, see backend/README.md}
+    environment:
+      SEARCH_DEVICE: cuda:0
+      MODEL_DEVICE: cuda:1
+    volumes:
+      # The settings files name the models, indexes and papers by these paths.
+      - /mnt/netstore1_home:/mnt/netstore1_home:ro
+      - ./router/model:/app/router/model:ro
+      - ./table_retrieval/model:/app/table_retrieval/model:ro
+      - ${HF_HOME:?Set HF_HOME, see README.md}:/huggingface
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+    restart: unless-stopped

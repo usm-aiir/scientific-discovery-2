@@ -1,0 +1,66 @@
+@import "tailwindcss";
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body,
+#app {
+  min-height: 100%;
+}
+
+body {
+  position: relative;
+  margin: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #search-brand {
+    view-transition-name: search-brand;
+  }
+
+  #search-bar {
+    view-transition-name: search-bar;
+  }
+
+  ::view-transition-group(search-brand),
+  ::view-transition-group(search-bar) {
+    animation-duration: 500ms;
+    animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+  }
+
+  ::view-transition-old(search-brand),
+  ::view-transition-new(search-brand) {
+    height: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none;
+  }
+}
+
+@keyframes search-progress {
+  0% {
+    transform: translateX(-100%);
+    opacity: 0;
+  }
+  15% {
+    opacity: 0.5;
+  }
+  30%,
+  70% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 0.5;
+  }
+  100% {
+    transform: translateX(200%);
+    opacity: 0;
+  }
+}

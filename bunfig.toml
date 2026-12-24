@@ -1,0 +1,5 @@
+# Bun configuration shared by every workspace package.
+# The hoisted linker keeps a flat node_modules so the built frontend server
+# (dist/server/server.js) can resolve its externalized transitive dependencies.
+[install]
+linker = "hoisted"

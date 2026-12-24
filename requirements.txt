@@ -23,6 +23,10 @@ datasets==5.2.0
 ranx==0.3.21
 matplotlib==3.11.2
 
+# The web app's backend.
+fastapi==0.142.2
+uvicorn==0.54.0
+
 # Editable installation and the test suite.
 setuptools==84.2.1
 pytest==9.2.0

@@ -28,6 +28,8 @@ question ──► router ──► table search  ─┐
 | `text_retrieval/` | finds paragraphs | [text_retrieval/README.md](text_retrieval/README.md) |
 | `orchestrator/` | keeps the relevant items | [orchestrator/README.md](orchestrator/README.md) |
 | `generation/` | writes the answer | [generation/README.md](generation/README.md) |
+| `backend/` | keeps the models loaded and answers over HTTP, for the web app | [backend/README.md](backend/README.md) |
+| `api-gateway/`, `frontend/` | the web app | [api-gateway/README.md](api-gateway/README.md), [frontend/README.md](frontend/README.md) |
 | `shared/` | code several parts use: downloading the saved models | |
 | `tests/` | runs one question through the whole system with the real models | [below](#tests) |
 | `scrapers/`, `query_generator/` | older tools that collected the papers and wrote the first questions | [below](#data-collection-tools) |
@@ -97,6 +99,8 @@ The GPUs each part uses for one question are set in `router/settings.json` and
 `orchestrator/settings.json`; the answer model uses the first GPU with enough free memory
 unless you add `--device cuda:1`. Runs over a file of questions use all GPUs with enough free
 memory.
+
+To use the web app instead, see [backend/README.md](backend/README.md).
 
 ## Data
 

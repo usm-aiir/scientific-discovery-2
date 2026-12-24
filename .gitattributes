@@ -1,0 +1,3 @@
+# The formatter of the web app needs LF line endings, also on Windows.
+/api-gateway/** text=auto eol=lf
+/frontend/** text=auto eol=lf
